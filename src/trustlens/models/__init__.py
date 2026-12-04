@@ -1,0 +1,68 @@
+"""Model backends behind small interfaces.
+
+Every backend has a `mock` implementation so the whole system (API, MCP, agents, DVC
+pipeline, CI) runs with zero downloads, and a real CPU implementation used on the
+laptops (profiles `lite` / `standard`). The mock backends are honest test doubles,
+not oracles: the mock VLM really looks at pixels (dominant colour) and answers
+"unknown" for anything it cannot see. Numbers from mock mode are plumbing checks,
+never results.
+"""
+from __future__ import annotations
+
+from functools import lru_cache
+
+from trustlens.config import get_settings
+
+from .embeddings import Embedder, HashEmbedder, MarqoEmbedder
+from .injection import InjectionClassifier, RegexInjection, HFInjection
+from .nli import NLI, VocabNLI, CrossEncoderNLI
+from .ocr import OCR, SidecarOCR, RapidOCRMultiScale
+from .vlm import VLM, PixelVLM, OpenAIVLM
+from .llm import LLM, RulesLLM, OpenAILLM
+
+
+@lru_cache(maxsize=1)
+def get_embedder() -> Embedder:
+    s = get_settings()
+    return HashEmbedder() if s.mock else MarqoEmbedder(s.models["embedder"])
+
+
+@lru_cache(maxsize=1)
+def get_injection() -> InjectionClassifier:
+    s = get_settings()
+    if s.mock:
+        return RegexInjection()
+    return HFInjection(s.models["injection"], s.models.get("injection_fallback"))
+
+
+@lru_cache(maxsize=1)
+def get_nli() -> NLI:
+    s = get_settings()
+    return VocabNLI() if s.mock else CrossEncoderNLI(s.models["nli"])
+
+
+@lru_cache(maxsize=1)
+def get_ocr() -> OCR:
+    s = get_settings()
+    return SidecarOCR() if s.mock else RapidOCRMultiScale()
+
+
+@lru_cache(maxsize=1)
+def get_vlm() -> VLM:
+    s = get_settings()
+    if s.mock or not s.vlm_url:
+        return PixelVLM()
+    return OpenAIVLM(s.vlm_url)
+
+
+@lru_cache(maxsize=1)
+def get_llm() -> LLM:
+    s = get_settings()
+    if s.mock or not s.llm_url:
+        return RulesLLM()
+    return OpenAILLM(s.llm_url)
+
+
+def reset_models() -> None:
+    for f in (get_embedder, get_injection, get_nli, get_ocr, get_vlm, get_llm):
+        f.cache_clear()

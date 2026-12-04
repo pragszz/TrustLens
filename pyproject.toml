@@ -1,0 +1,58 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "trustlens"
+version = "0.1.0"
+description = "Domain-agnostic trust layer for AI that reads untrusted multimodal content"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn[standard]>=0.29",
+  "sse-starlette>=2.0",
+  "python-multipart>=0.0.9",
+  "pydantic>=2.6",
+  "pyyaml>=6.0",
+  "numpy>=1.26",
+  "pillow>=10.0",
+  "imagehash>=4.3",
+  "rank-bm25>=0.2.2",
+  "scikit-learn>=1.4",
+  "qdrant-client>=1.9",
+  "langgraph>=0.2",
+  "mcp>=1.2",
+  "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+# Real model backends (CPU). Install on the laptops, not needed for CI (mock mode).
+models = [
+  "torch>=2.2",
+  "open_clip_torch>=2.24",
+  "transformers>=4.44",
+  "sentence-transformers>=3.0",
+  "rapidocr-onnxruntime>=1.3",
+  "pdf2image>=1.17",
+  "pypdf>=4.0",
+]
+tracking = ["mlflow>=2.14", "dvc>=3.50", "dvc-gdrive>=3.0"]
+dev = ["pytest>=8.0", "ruff>=0.5"]
+
+[project.scripts]
+trustlens = "trustlens.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+trustlens = ["packs/*.yaml"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py310"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

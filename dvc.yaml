@@ -1,0 +1,105 @@
+# TrustLens pipeline. `dvc repro` runs only the stages whose inputs changed.
+#   dvc repro                         # everything
+#   dvc exp run -S poison.rate=0.05   # a tracked experiment
+#   dvc exp run -S profile=standard   # real models on Laptop 2
+stages:
+  prepare:
+    cmd: python -m trustlens.pipeline.stages sample poison
+    deps:
+      - src/trustlens/pipeline/data.py
+      - src/trustlens/pipeline/attacks.py
+    params:
+      - seed
+      - profile
+      - domain_pack
+      - data
+      - poison
+    outs:
+      - data/catalogue_clean.jsonl
+      - data/catalogue.jsonl
+      - data/labels.json
+      - data/split.json
+      - data/sample
+      - data/poison
+
+  embed:
+    cmd: python -m trustlens.pipeline.stages embed
+    deps:
+      - data/catalogue.jsonl
+      - src/trustlens/models/embeddings.py
+    params:
+      - profile
+      - models
+      - batch.embed
+    outs:
+      - artifacts/catalogue.jsonl
+      - artifacts/embeddings.npz
+
+  trust:            # screen (batch) -> verify (Verifier agent on borderline items) -> calibrate
+    cmd: python -m trustlens.pipeline.stages trust
+    deps:
+      - artifacts/embeddings.npz
+      - data/labels.json
+      - data/split.json
+      - src/trustlens/engine.py
+      - src/trustlens/tools.py
+      - src/trustlens/agents/verifier.py
+      - src/trustlens/aggregator.py
+      - src/trustlens/checks
+    params:
+      - profile
+      - verifier
+      - aggregator
+      - batch
+    outs:
+      - artifacts/trust_cards.jsonl
+      - artifacts/traces.jsonl
+      - artifacts/ocr.json
+      - artifacts/aggregator.json
+
+  index:
+    cmd: python -m trustlens.pipeline.stages index
+    deps:
+      - artifacts/trust_cards.jsonl
+      - src/trustlens/retrieval/qdrant_store.py
+    outs:
+      - artifacts/index_info.json:
+          cache: false
+
+  queries:
+    cmd: python -m trustlens.pipeline.stages queries
+    deps:
+      - data/labels.json
+      - artifacts/catalogue.jsonl
+    params:
+      - eval
+    outs:
+      - data/queries.json
+
+  evaluate:
+    cmd: python -m trustlens.pipeline.stages evaluate
+    deps:
+      - artifacts/trust_cards.jsonl
+      - data/queries.json
+      - src/trustlens/retrieval/retriever.py
+      - src/trustlens/agents/assistant.py
+      - src/trustlens/eval/metrics.py
+    params:
+      - retrieval
+    metrics:
+      - artifacts/metrics/summary.json:
+          cache: false
+      - artifacts/metrics/detection.json:
+          cache: false
+      - artifacts/metrics/shopping.json:
+          cache: false
+      - artifacts/metrics/agent.json:
+          cache: false
+
+  judge:            # Laptop 2 only (needs the Llama judge); harmless rule-based fallback elsewhere
+    cmd: python -m trustlens.pipeline.stages judge
+    deps:
+      - artifacts/traces.jsonl
+    outs:
+      - artifacts/metrics/judge.json:
+          cache: false

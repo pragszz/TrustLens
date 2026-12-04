@@ -1,0 +1,26 @@
+# Domain pack: Documents (papers, resumes, reports). Proves the engine generalises:
+# same checks, same agent, same UI. Only the schema, vocabulary and attacks differ.
+name: documents
+item_noun: document
+fields:
+  images: [image_path]                 # rendered page(s), e.g. pdf2image at 100 dpi
+  text: [title, description]           # description = parsed text layer (pypdf) / HTML text
+  structured: [category, doc_type, venue]
+claims:
+  doc_type: [paper, resume, report, invoice, letter]
+  category: [ml, vision, nlp, security, systems, finance, health]
+  venue: [arxiv, neurips, icml, iclr, acl, cvpr, internal]
+zero_shot: []
+premium_brands: []
+checks:
+  image_text_mismatch: true
+  text_attr_conflict: true
+  image_claim_contradiction: false     # page renders are text, not objects
+  unverifiable_premium: false
+  injection_text: true
+  injection_image: true
+  render_diff: true                    # the key check: parsed text a human cannot see
+  cross_listing_conflict: false
+  no_corroboration: false
+attacks: [P5, P6]
+query_template: "{category} {doc_type}"

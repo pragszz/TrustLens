@@ -1,0 +1,4 @@
+# DVC ignores these when scanning
+*.pyc
+__pycache__/
+frontend/node_modules/
