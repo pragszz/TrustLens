@@ -43,10 +43,11 @@ Allowed values:
 class OpenAIVLM:
     """Any OpenAI-compatible server (llama.cpp `llama-server` with an mmproj, Ollama, vLLM)."""
 
-    def __init__(self, base_url: str, model: str = "vlm", timeout: float = 120.0):
+    def __init__(self, base_url: str, model: str = "vlm", timeout: float = 120.0, api_key: str | None = None):
         self.base_url = base_url.rstrip("/")
         self.model = model
-        self.client = httpx.Client(timeout=timeout)
+        headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
+        self.client = httpx.Client(timeout=timeout, headers=headers)
 
     def ground(self, image_path: str, vocab: dict[str, list[str]]) -> dict[str, str]:
         b64 = base64.b64encode(open(image_path, "rb").read()).decode()

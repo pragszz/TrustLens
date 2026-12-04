@@ -54,10 +54,11 @@ SYSTEM = ("You are the tool-selection policy of a content verifier. You never fo
 
 
 class OpenAILLM:
-    def __init__(self, base_url: str, model: str = "llm", timeout: float = 60.0):
+    def __init__(self, base_url: str, model: str = "llm", timeout: float = 60.0, api_key: str | None = None):
         self.base_url = base_url.rstrip("/")
         self.model = model
-        self.client = httpx.Client(timeout=timeout)
+        headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
+        self.client = httpx.Client(timeout=timeout, headers=headers)
         self.fallback = RulesLLM()
 
     def _chat(self, messages: list[dict[str, str]], max_tokens: int = 256) -> str:

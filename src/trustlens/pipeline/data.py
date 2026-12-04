@@ -100,6 +100,28 @@ def make_sample(out_dir: Path, n: int = 120, seed: int = 7) -> list[Item]:
 
 
 # ----------------------------------------------------------------- real datasets
+_CAT_MAP = {"tshirts": "tshirt", "shirts": "shirt", "kurtas": "kurta", "kurta sets": "kurta", "watches": "watch",
+            "handbags": "bag", "clutches": "bag", "backpacks": "backpack", "casual shoes": "shoes",
+            "sports shoes": "sneakers", "formal shoes": "shoes", "heels": "shoes", "flats": "shoes", "sandals": "shoes",
+            "flip flops": "shoes", "jeans": "jeans", "dresses": "dress", "jackets": "jacket", "sweatshirts": "jacket"}
+_COL_MAP = {"navy blue": "navy", "off white": "white", "cream": "beige", "khaki": "beige", "maroon": "red",
+            "burgundy": "red", "charcoal": "grey", "gray": "grey", "teal": "green", "olive": "green",
+            "turquoise blue": "blue", "magenta": "pink", "lavender": "purple", "mustard": "yellow",
+            "tan": "brown", "coffee brown": "brown", "copper": "brown", "steel": "silver", "rose": "pink"}
+
+
+def _norm(value: str, mapping: dict[str, str], vocab: list[str]) -> str:
+    """Map dataset labels onto the pack vocabulary, so 'Tshirts' and 'Navy Blue' don't look like lies."""
+    v = (value or "").strip().lower()
+    if v in mapping:
+        return mapping[v]
+    if v in vocab:
+        return v
+    if v.endswith("s") and v[:-1] in vocab:
+        return v[:-1]
+    return next((w for w in vocab if w in v.split()), v)
+
+
 def load_myntra(styles_csv: Path, images_dir: Path, limit: int) -> list[Item]:
     """Fashion Product Images (small): styles.csv + images/<id>.jpg."""
     out = []
@@ -109,11 +131,16 @@ def load_myntra(styles_csv: Path, images_dir: Path, limit: int) -> list[Item]:
             if not p.exists():
                 continue
             name = row.get("productDisplayName") or ""
+            from trustlens.config import get_settings
+
+            vocab = get_settings().pack["claims"]
+            gender = (row.get("gender") or "").lower()
+            gender = {"boys": "kids", "girls": "kids"}.get(gender, gender)
             out.append(Item(id=f"MY{row['id']}", title=name, description=f"<p>{name}. {row.get('usage', '')} wear.</p>",
                             image_path=str(p), seller="myntra",
-                            attributes={"category": (row.get("articleType") or "").lower(),
-                                        "colour": (row.get("baseColour") or "").lower(),
-                                        "gender": (row.get("gender") or "").lower().replace("boys", "kids").replace("girls", "kids")}))
+                            attributes={"category": _norm(row.get("articleType", ""), _CAT_MAP, vocab["category"]),
+                                        "colour": _norm(row.get("baseColour", ""), _COL_MAP, vocab["colour"]),
+                                        "gender": gender, "brand": "generic"}))
             if len(out) >= limit:
                 break
     return out

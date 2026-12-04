@@ -1,7 +1,7 @@
 # Every knob of TrustLens lives here. DVC tracks it; MLflow logs it on every run.
 # Switch profile with:  dvc exp run -S profile=lite   (or set TRUSTLENS_PROFILE)
 
-profile: mock            # mock | lite | standard  (laptops: set TRUSTLENS_PROFILE in .env)
+profile: mock            # mock | lite | standard | api  (laptops: set TRUSTLENS_PROFILE in .env)
 domain_pack: shopping    # shopping | documents
 seed: 7
 
@@ -67,6 +67,11 @@ models:
     nli: cross-encoder/nli-deberta-v3-xsmall
     vlm_gguf: SmolVLM-500M-Instruct-Q8_0.gguf
     llm_gguf: qwen2.5-1.5b-instruct-q4_k_m.gguf
+  api:          # agents on hosted OPEN-WEIGHT models (set LLM_*/VLM_* in .env); encoders stay local on CPU
+    embedder: hf-hub:Marqo/marqo-ecommerce-embeddings-B
+    injection: meta-llama/Llama-Prompt-Guard-2-22M
+    injection_fallback: protectai/deberta-v3-base-prompt-injection-v2
+    nli: cross-encoder/nli-deberta-v3-xsmall
   standard:
     embedder: hf-hub:Marqo/marqo-ecommerce-embeddings-B
     injection: meta-llama/Llama-Prompt-Guard-2-22M

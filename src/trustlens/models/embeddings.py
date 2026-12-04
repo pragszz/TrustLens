@@ -61,7 +61,8 @@ class MarqoEmbedder:
         self.torch = torch
         self.model, _, self.preprocess = open_clip.create_model_and_transforms(name)
         self.tokenizer = open_clip.get_tokenizer(name)
-        self.model.eval()
+        self.device = "cuda" if torch.cuda.is_available() else "cpu"
+        self.model = self.model.to(self.device).eval()
         self.batch = batch
         self.dim = self.model.text_projection.shape[1] if hasattr(self.model, "text_projection") else 768
 
@@ -69,7 +70,7 @@ class MarqoEmbedder:
         out = []
         with self.torch.no_grad():
             for i in range(0, len(texts), self.batch):
-                t = self.tokenizer(texts[i:i + self.batch])
+                t = self.tokenizer(texts[i:i + self.batch]).to(self.device)
                 out.append(self.model.encode_text(t, normalize=True).cpu().numpy())
         return np.concatenate(out)
 
@@ -78,5 +79,5 @@ class MarqoEmbedder:
         with self.torch.no_grad():
             for i in range(0, len(paths), self.batch):
                 ims = [self.preprocess(Image.open(p).convert("RGB")) for p in paths[i:i + self.batch]]
-                out.append(self.model.encode_image(self.torch.stack(ims), normalize=True).cpu().numpy())
+                out.append(self.model.encode_image(self.torch.stack(ims).to(self.device), normalize=True).cpu().numpy())
         return np.concatenate(out)

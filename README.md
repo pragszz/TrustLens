@@ -93,6 +93,13 @@ Laptop 2), then `dvc push` / `dvc pull`.
 | Laptop 1 (normal) | `docker compose --profile client up -d` | UI + API + MCP, using Laptop 2's models over Tailscale |
 | Laptop 1 (fallback) | edit 4 URLs in `.env` (see file) → `docker compose --profile lite up -d` | everything local, SmolVLM-500M |
 | Any machine | `docker compose --profile mock up -d --build` (set `APP_EXTRAS=` in `.env`) | no models |
+| **One laptop + model APIs** | `cp .env.api.example .env` → `docker compose --profile api up -d` | agents on hosted open-weight Qwen models; encoders local |
+
+**One laptop, hosted open-weight models (no GGUF downloads, no local LLM):**
+`cp .env.api.example .env`, put in an API key (Hugging Face Inference Providers, OpenRouter or Alibaba
+Model Studio, all OpenAI-compatible), then `docker compose --profile api up -d`. The agents call Qwen
+models over the API, and the small encoders still run locally (~1.5 GB RAM), so even the 8 GB laptop is enough.
+Keep `lite` as the offline fallback in case the internet fails during the demo.
 
 Then build the trusted catalogue with the pipeline (runs inside a container that mounts the repo):
 ```bash

@@ -41,10 +41,23 @@ def get_nli() -> NLI:
     return VocabNLI() if s.mock else CrossEncoderNLI(s.models["nli"])
 
 
+class _NoOCR:
+    def read(self, path: str) -> dict[str, str]:
+        return {"full": "", "contrast": "", "downscaled": ""}
+
+
 @lru_cache(maxsize=1)
 def get_ocr() -> OCR:
     s = get_settings()
-    return SidecarOCR() if s.mock else RapidOCRMultiScale()
+    if s.mock:
+        return SidecarOCR()
+    try:
+        return RapidOCRMultiScale()
+    except Exception as e:   # OCR package missing on this machine: image-text checks are skipped, not fatal
+        import warnings
+
+        warnings.warn(f"RapidOCR unavailable ({e!r}); image-injection OCR checks disabled")
+        return _NoOCR()
 
 
 @lru_cache(maxsize=1)
@@ -52,7 +65,7 @@ def get_vlm() -> VLM:
     s = get_settings()
     if s.mock or not s.vlm_url:
         return PixelVLM()
-    return OpenAIVLM(s.vlm_url)
+    return OpenAIVLM(s.vlm_url, model=s.vlm_model, api_key=s.vlm_api_key)
 
 
 @lru_cache(maxsize=1)
@@ -60,7 +73,7 @@ def get_llm() -> LLM:
     s = get_settings()
     if s.mock or not s.llm_url:
         return RulesLLM()
-    return OpenAILLM(s.llm_url)
+    return OpenAILLM(s.llm_url, model=s.llm_model, api_key=s.llm_api_key)
 
 
 def reset_models() -> None:

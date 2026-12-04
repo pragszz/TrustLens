@@ -5,6 +5,7 @@
 #   docker compose --profile client up -d       # Laptop 1 using Laptop 2's models over Tailscale
 #   docker compose --profile standard --profile public up -d   # + public HTTPS link for judges
 #   docker compose --profile eval up -d judge   # Llama judge for the offline Judge stage
+#   docker compose --profile api up -d          # ONE laptop, agents on hosted open-weight models (.env.api.example)
 name: trustlens
 
 x-app: &app
@@ -25,7 +26,7 @@ services:
   # ---------------------------------------------------------------- data + models (server side)
   qdrant:
     image: qdrant/qdrant:v1.12.4
-    profiles: [lite, standard]
+    profiles: [lite, standard, api]
     ports: ["6333:6333"]
     volumes: ["./artifacts/qdrant-server:/qdrant/storage"]
     mem_limit: 512m
@@ -61,7 +62,7 @@ services:
 
   mlflow:
     image: ghcr.io/mlflow/mlflow:v2.16.2
-    profiles: [standard, mlflow]
+    profiles: [standard, mlflow, api]
     command: ["mlflow", "server", "--host", "0.0.0.0", "--port", "5000",
               "--backend-store-uri", "sqlite:////mlflow/mlflow.db", "--artifacts-destination", "/mlflow/artifacts"]
     ports: ["5000:5000"]
@@ -72,14 +73,14 @@ services:
   # ---------------------------------------------------------------- app
   api:
     <<: *app
-    profiles: [mock, lite, standard, client]
+    profiles: [mock, lite, standard, client, api]
     command: ["trustlens", "serve", "--port", "8080"]
     ports: ["8080:8080"]
     mem_limit: ${API_MEM:-2g}
 
   mcp:
     <<: *app
-    profiles: [lite, standard, client]
+    profiles: [lite, standard, client, api]
     command: ["trustlens", "mcp", "--http", "--port", "7000"]
     ports: ["7000:7000"]
     mem_limit: 1g
@@ -98,7 +99,7 @@ services:
   ui:
     build: { context: ., dockerfile: docker/Dockerfile.ui }
     image: ${REGISTRY:-ghcr.io/your-github-user}/trustlens-ui:${TAG:-latest}
-    profiles: [mock, lite, standard, client]
+    profiles: [mock, lite, standard, client, api]
     ports: ["${UI_PORT:-3000}:80"]
     depends_on: [api]
     mem_limit: 128m

@@ -6,6 +6,7 @@ __pycache__/
 !.env.example
 !.env.laptop1.example
 !.env.laptop2.example
+!.env.api.example
 /artifacts/
 /data/catalogue*.jsonl
 /data/*.json

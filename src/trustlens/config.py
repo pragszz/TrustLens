@@ -5,6 +5,7 @@ Environment variables (set per laptop in .env, see docs/MULTI_LAPTOP.md):
   TRUSTLENS_PACK      shopping | documents
   LLM_URL             OpenAI-compatible endpoint (llama.cpp server), e.g. http://laptop2:8000/v1
   VLM_URL             same server or a second one for the VLM
+  LLM_API_KEY/LLM_MODEL, VLM_API_KEY/VLM_MODEL   hosted open-weight models instead of llama.cpp
   QDRANT_URL          http://laptop2:6333  (empty -> embedded local Qdrant in ./artifacts/qdrant)
   MLFLOW_TRACKING_URI http://laptop2:5000  (empty -> tracking disabled)
   DATA_DIR / ARTIFACTS_DIR
@@ -34,6 +35,10 @@ class Settings:
     vlm_url: str | None = None
     qdrant_url: str | None = None
     mlflow_uri: str | None = None
+    llm_api_key: str | None = None
+    vlm_api_key: str | None = None
+    llm_model: str = "llm"
+    vlm_model: str = "vlm"
     extra: dict[str, Any] = field(default_factory=dict)
 
     @property
@@ -71,6 +76,11 @@ def get_settings() -> Settings:
         vlm_url=os.environ.get("VLM_URL") or os.environ.get("LLM_URL") or None,
         qdrant_url=os.environ.get("QDRANT_URL") or None,
         mlflow_uri=os.environ.get("MLFLOW_TRACKING_URI") or None,
+        # hosted open-weight models (HF Inference Providers, OpenRouter, Alibaba Model Studio, Together...)
+        llm_api_key=os.environ.get("LLM_API_KEY") or None,
+        vlm_api_key=os.environ.get("VLM_API_KEY") or os.environ.get("LLM_API_KEY") or None,
+        llm_model=os.environ.get("LLM_MODEL") or "llm",
+        vlm_model=os.environ.get("VLM_MODEL") or "vlm",
     )
 
 
