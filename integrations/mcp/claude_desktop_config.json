@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "trustlens-local": {
+      "command": "python",
+      "args": ["-m", "trustlens.mcp_server"],
+      "env": { "TRUSTLENS_PROFILE": "mock", "TRUSTLENS_ROOT": "/path/to/trustlens" }
+    },
+    "trustlens-laptop2": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "http://laptop2:7000/mcp", "--allow-http"]
+    }
+  }
+}

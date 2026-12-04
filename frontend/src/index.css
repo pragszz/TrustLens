@@ -1,0 +1,65 @@
+@import "tailwindcss";
+
+/* ------------------------------------------------------------------
+   TrustLens visual language: "the evidence lab".
+   Warm archival paper, ink-black type, one vermilion signal colour,
+   rubber-stamp verdicts and monospace evidence tags. No default UI kit.
+   ------------------------------------------------------------------ */
+@theme {
+  --color-paper: #f2ece0;
+  --color-paper-2: #e9e1d1;
+  --color-card: #fbf8f1;
+  --color-ink: #1b1a17;
+  --color-ink-2: #4a463e;
+  --color-ink-3: #847d70;
+  --color-rule: #d8cfbd;
+  --color-signal: #e2471f;
+  --color-verified: #1f7a4d;
+  --color-caution: #b9790a;
+  --color-quarantine: #b3261e;
+  --font-display: "Fraunces Variable", Georgia, serif;
+  --font-sans: "Space Grotesk Variable", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+html, body, #root { height: 100%; }
+body {
+  @apply bg-paper text-ink font-sans antialiased;
+  /* paper grain */
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.1 0 0 0 0 0.09 0 0 0 0 0.07 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+@layer components {
+.display { font-family: var(--font-display); font-variation-settings: "SOFT" 50, "WONK" 1; letter-spacing: -0.02em; }
+.mono { font-family: var(--font-mono); }
+.eyebrow { font-family: var(--font-mono); @apply text-[11px] uppercase tracking-[0.18em] text-ink-3; }
+
+.panel { @apply bg-card border border-rule rounded-[14px]; box-shadow: 0 1px 0 #fff inset, 0 10px 30px -22px rgba(27,26,23,.35); }
+.btn, .btn-ink, .btn-signal, .btn-ghost { @apply inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition active:translate-y-px disabled:opacity-50; }
+.btn-ink { @apply bg-ink text-paper hover:bg-ink-2; }
+.btn-signal { @apply bg-signal text-white hover:brightness-110; }
+.btn-ghost { @apply border border-ink/20 hover:border-ink/60; }
+.field { @apply w-full rounded-lg border border-rule bg-white/70 px-3 py-2 text-sm outline-none focus:border-ink; }
+.tag { font-family: var(--font-mono); @apply inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px]; }
+
+/* rubber stamp */
+.stamp {
+  font-family: var(--font-mono);
+  @apply uppercase font-bold tracking-[0.2em] text-[11px] px-2.5 py-1 inline-block;
+  border: 2.5px double currentColor; border-radius: 6px; transform: rotate(-4deg);
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='40'%3E%3Cfilter id='r'%3E%3CfeTurbulence baseFrequency='.6' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.2 1.9'/%3E%3C/filter%3E%3Crect width='120' height='40' filter='url(%23r)'/%3E%3C/svg%3E");
+}
+.stamp-lg { @apply text-base px-4 py-2; border-width: 4px; }
+.stamp-in { animation: stamp .35s cubic-bezier(.2,1.6,.4,1) both; }
+@keyframes stamp { from { transform: scale(2.2) rotate(-14deg); opacity: 0; } to { transform: scale(1) rotate(-4deg); opacity: 1; } }
+
+.feed-line { animation: feed .25s ease-out both; }
+@keyframes feed { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: none; } }
+
+.scanline { position: relative; overflow: hidden; }
+.scanline::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 0 45%, rgba(226,71,31,.35) 50%, transparent 55%); animation: scan 1.4s linear infinite; }
+@keyframes scan { from { transform: translateY(-100%); } to { transform: translateY(100%); } }
+
+.redacted { background: var(--color-ink); color: var(--color-ink); border-radius: 2px; }
+}
