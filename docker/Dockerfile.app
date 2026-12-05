@@ -12,7 +12,9 @@ COPY pyproject.toml README.md params.yaml ./
 COPY src ./src
 RUN pip install --upgrade pip && \
     if echo "$EXTRAS" | grep -q models; then \
-      pip install --index-url https://download.pytorch.org/whl/cpu torch && \
+      # torch AND torchvision from the CPU index together: PyPI's torchvision is built for a different
+      # torch release (-> 'operator torchvision::nms does not exist' when open_clip loads)
+      pip install --index-url https://download.pytorch.org/whl/cpu torch torchvision && \
       pip install -e ".[${EXTRAS}]"; \
     elif [ -n "$EXTRAS" ]; then pip install -e ".[${EXTRAS}]"; \
     else pip install -e "."; fi

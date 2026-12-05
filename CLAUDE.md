@@ -40,6 +40,7 @@ also be up for testing (UI, API, MCP).
    - `JUDGE_MODEL` must stay set, or the judge falls back to rules (it says so in its output).
    - Optional: `HF_TOKEN=hf_...` after accepting the Llama Prompt Guard 2 licence on Hugging Face. Without it the
      ProtectAI classifier is used silently instead, so record which one ran.
+4. **Workflow check (~5 min, cents):** `DEMO=1 bash scripts/run_eval_mac.sh` (5 listings + 7 attacked copies, 3 red-team episodes; -> `results/mac_demo`). Too small to calibrate: checks the plumbing, not the numbers.
 4. **Quick first run (~30–45 min):** `RATES="0.10" bash scripts/run_eval_mac.sh`
    **Full sweep later (~1.5–2.5 h):** `bash scripts/run_eval_mac.sh` (poison rates 1%, 5%, 10%)
    The script:

@@ -83,7 +83,9 @@ services:
     profiles: [lite, standard, client, api]
     command: ["trustlens", "mcp", "--http", "--port", "7000"]
     ports: ["7000:7000"]
-    mem_limit: 1g
+    mem_limit: 2g     # same as api: the local encoders (+ NLI/OCR when the Verifier runs) exceed 1g
+    healthcheck:      # the image's check calls the API port; any HTTP answer on /mcp means it is up
+      test: ["CMD-SHELL", "curl -s -o /dev/null http://localhost:7000/mcp || exit 1"]
 
   pipeline:       # one-off jobs (DVC stages, sweeps): mounts the whole repo incl. .git + dvc.lock
     <<: *app
