@@ -1,0 +1,15 @@
+{
+  "bias": -0.1427950492095233,
+  "weights": {
+    "image_text_mismatch": 0.029689369529384484,
+    "text_attr_conflict": 0.0,
+    "image_claim_contradiction": 0.12405316350910885,
+    "unverifiable_premium": 0.2887461221137119,
+    "injection_text": 0.2820799614949534,
+    "injection_image": -5.1908686738478765e-06,
+    "cross_listing_conflict": 0.2481063270182177,
+    "no_corroboration": 0.2481063270182177
+  },
+  "t_quarantine": 0.52377,
+  "t_trusted": 0.67377
+}

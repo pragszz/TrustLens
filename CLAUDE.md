@@ -42,6 +42,10 @@ also be up for testing (UI, API, MCP).
 **Docker on macOS cannot use the Apple GPU.** That is why `scripts/run_eval_mac.sh` runs the pipeline natively in a
 `.venv` (torch → `mps`) and runs only Qdrant, MLflow, API, MCP and UI in Docker. Do not move the pipeline into Docker.
 
+**On Windows (Laptop 1) or Linux:** `DEMO=1 bash scripts/run_eval_docker.sh` (Git Bash) runs the same steps with
+the pipeline inside the app container (CPU, nothing installed on the host but Docker) -> `results/docker_demo`.
+It drives `scripts/eval_in_container.sh`. The Mac script is unchanged.
+
 ### Steps
 
 1. **Prerequisites:** Docker Desktop running, Python 3.12 (`brew install python@3.12`, or `uv`), about 10 GB of free disk.
