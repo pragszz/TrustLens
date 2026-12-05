@@ -42,3 +42,27 @@ def claims_by_attr(claims: list[Claim]) -> dict[str, str]:
     for c in sorted(claims, key=lambda c: 0 if c.source == "title" else 1):
         out.setdefault(c.attribute, c.value)
     return out
+
+
+def mentioned_by_attr(claims: list[Claim]) -> dict[str, set[str]]:
+    """Every value the text mentions per attribute, not just the first one."""
+    out: dict[str, set[str]] = {}
+    for c in claims:
+        out.setdefault(c.attribute, set()).add(c.value)
+    return out
+
+
+def agrees(pack: dict, attr: str, a: str | None, b: str | None) -> bool:
+    """True when two values for `attr` are the same or share one of the pack's `claim_families`
+    (e.g. navy ~ blue, shoes ~ sneakers): real catalogues label at a different granularity than titles."""
+    if a is None or b is None or a == b:
+        return a == b
+    return any(a in fam and b in fam for fam in pack.get("claim_families", {}).get(attr, []))
+
+
+def resolve_claim(pack: dict, attr: str, first: str, mentioned: set[str], table: str | None) -> str:
+    """The value to check for `attr`. When the text also states the table's value, text and table
+    agree: the first word was something else, e.g. a brand like "Red Tape" read as a colour."""
+    if table and not agrees(pack, attr, first, table) and any(agrees(pack, attr, m, table) for m in mentioned):
+        return table
+    return first

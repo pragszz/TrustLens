@@ -10,6 +10,7 @@ import httpx
 from PIL import Image
 
 from .colour import dominant_colour
+from .http import post_json
 
 
 class VLM(Protocol):
@@ -60,9 +61,8 @@ class OpenAIVLM:
                 {"type": "text", "text": prompt},
             ]}],
         }
-        r = self.client.post(f"{self.base_url}/chat/completions", json=body)
-        r.raise_for_status()
-        text = r.json()["choices"][0]["message"]["content"]
+        data = post_json(self.client, f"{self.base_url}/chat/completions", body)
+        text = data["choices"][0]["message"]["content"]
         m = re.search(r"\{.*\}", text, re.S)
         data = json.loads(m.group(0)) if m else {}
         return {k: str(data.get(k, "unknown")).lower() for k in vocab}

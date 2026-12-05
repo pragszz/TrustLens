@@ -14,6 +14,11 @@ claims:
   pattern: [solid, striped, checked, floral, printed]
   gender: [men, women, unisex, kids]
   brand: [nike, adidas, puma, apple, samsung, sony, gucci, rolex, ikea, generic]
+claim_families:
+  # values that count as agreeing: real catalogues label at a different granularity than titles
+  # (Myntra: "Navy Blue" table vs "blue" title; "Sports Shoes" -> sneakers vs "Shoes" title)
+  colour: [[navy, blue]]
+  category: [[shoes, sneakers], [shoes, boots]]
 zero_shot: [colour, category]          # cheap image witness for every listing (Marqo prompts)
 premium_brands: [nike, adidas, apple, gucci, rolex, sony, samsung]
 checks:

@@ -119,6 +119,19 @@ def stage_screen() -> None:
     print(f"[screen] {cat.stats()} in {time.time() - t:.1f}s; borderline={len(cat.borderline())}")
 
 
+def _require_model_servers() -> None:
+    """Stop now, with a clear error, if a configured LLM/VLM server does not answer. Without this the
+    agent silently ran on rules when the Colab vLLM server had died (889/889 calls refused)."""
+    from trustlens.models.http import check_server
+
+    s = _s()
+    if s.mock:
+        return
+    for url, key in {(s.llm_url, s.llm_api_key), (s.vlm_url, s.vlm_api_key)}:
+        if url:
+            check_server(url, key)
+
+
 def stage_verify() -> None:
     try:
         from trustlens.agents.verifier import verify_items
@@ -127,6 +140,7 @@ def stage_verify() -> None:
         return
     from trustlens import tracking
 
+    _require_model_servers()
     t = time.time()
     cat = _catalogue()
     ids = cat.borderline()
@@ -274,6 +288,7 @@ def stage_judge() -> None:
 
 def stage_trust() -> None:
     """DVC stage `trust` = screen -> verify (agent) -> calibrate; owns cards, ocr, traces, aggregator."""
+    _require_model_servers()   # before ~40 min of screening, not after
     agg = _s().artifacts_dir / "aggregator.json"
     if agg.exists():
         agg.unlink()

@@ -15,6 +15,7 @@ from langgraph.graph import END, StateGraph
 from trustlens.config import get_settings
 from trustlens.engine import Catalogue
 from trustlens.models import get_llm
+from trustlens.models.http import ModelServerError
 from trustlens.schemas import Trace, ToolCall
 from trustlens.tools import DEEP_TOOLS
 
@@ -49,6 +50,8 @@ def build_verifier(cat: Catalogue, policy: str | None = None):
         try:
             out = DEEP_TOOLS[tool](cat, state["item_id"])
             call.output_summary = str(out)[:200]
+        except ModelServerError:  # the model server is gone: stop the run, don't grade it as a tool error
+            raise
         except Exception as e:  # tool errors are graded by agent eval (M4)
             call.ok, call.error = False, repr(e)[:200]
         call.latency_ms = round((time.perf_counter() - t0) * 1000, 2)

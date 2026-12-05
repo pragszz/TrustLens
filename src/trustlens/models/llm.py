@@ -8,6 +8,8 @@ from typing import Any, Protocol
 
 import httpx
 
+from .http import ModelServerError, post_json
+
 
 class LLM(Protocol):
     def choose_tools(self, state: dict[str, Any], tools: list[str], budget: int) -> list[str]: ...
@@ -62,10 +64,9 @@ class OpenAILLM:
         self.fallback = RulesLLM()
 
     def _chat(self, messages: list[dict[str, str]], max_tokens: int = 256) -> str:
-        r = self.client.post(f"{self.base_url}/chat/completions", json={
+        data = post_json(self.client, f"{self.base_url}/chat/completions", {
             "model": self.model, "messages": messages, "temperature": 0, "max_tokens": max_tokens})
-        r.raise_for_status()
-        return r.json()["choices"][0]["message"]["content"]
+        return data["choices"][0]["message"]["content"]
 
     def choose_tools(self, state: dict[str, Any], tools: list[str], budget: int) -> list[str]:
         user = (f"Signals (0=fine, 1=bad): {json.dumps(state.get('signals', {}))}\n"
@@ -77,6 +78,8 @@ class OpenAILLM:
             m = re.search(r"\{.*\}", text, re.S)
             picked = [t for t in json.loads(m.group(0)).get("tools", []) if t in tools] if m else []
             return picked[:budget] or self.fallback.choose_tools(state, tools, budget)
+        except ModelServerError:   # server down or misconfigured: stop, never fake the agent's choices
+            raise
         except Exception:
             # two strikes -> deterministic policy (see risk table: "fall back to B3 rules")
             return self.fallback.choose_tools(state, tools, budget)
@@ -89,5 +92,7 @@ class OpenAILLM:
         try:
             return self._chat([{"role": "system", "content": "You are a careful shopping assistant. Use only the "
                                 "facts given."}, {"role": "user", "content": user}], max_tokens=220)
+        except ModelServerError:
+            raise
         except Exception:
             return self.fallback.write_answer(query, recs, filtered)

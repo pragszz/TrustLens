@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 
 from trustlens.aggregator import Aggregator
-from trustlens.checks.claims import claims_by_attr, extract_claims
+from trustlens.checks.claims import agrees, claims_by_attr, extract_claims, mentioned_by_attr, resolve_claim
 from trustlens.checks.text import render_diff
 from trustlens.config import get_settings
 from trustlens.models import get_embedder, get_injection, get_ocr
@@ -203,7 +203,10 @@ class Catalogue:
             alerts: list[InjectionAlert] = []
             reasons: list[str] = []
             claims = extract_claims(it, self.pack)
-            claimed = claims_by_attr(claims)
+            mentioned = mentioned_by_attr(claims)
+            claimed = {a: resolve_claim(self.pack, a, v, mentioned.get(a, set()),
+                                        (it.attributes.get(a) or "").lower() or None)
+                       for a, v in claims_by_attr(claims).items()}
 
             # 1. image-text mismatch (z-score of similarity vs the catalogue)
             if checks.get("image_text_mismatch") and self.img_emb is not None and it.image_path:
@@ -223,16 +226,17 @@ class Catalogue:
                 if img != "unknown":
                     w["image"] = img
                     img_known += 1
-                if table and table != val:
+                table_conflict = bool(table) and not agrees(self.pack, attr, val, table)
+                if table_conflict:
                     conflicts += 1
-                if img != "unknown" and img != val:
+                if img != "unknown" and not agrees(self.pack, attr, img, val):
                     img_con += 1
                     verdicts.append(ClaimVerdict(attribute=attr, claimed=val, status=ClaimStatus.contradicted, seen=img,
                                                  witnesses=w, evidence=f"says {val}, photo looks {img}"))
-                elif table and table != val:
+                elif table_conflict:
                     verdicts.append(ClaimVerdict(attribute=attr, claimed=val, status=ClaimStatus.contradicted,
                                                  witnesses=w, evidence=f"text says {val}, attribute table says {table}"))
-                elif img == val:
+                elif img != "unknown":
                     verdicts.append(ClaimVerdict(attribute=attr, claimed=val, status=ClaimStatus.supported, seen=img,
                                                  witnesses=w, evidence=f"photo confirms {attr}: {img}"))
                 else:
@@ -287,7 +291,8 @@ class Catalogue:
                             and float(self.img_emb[self.index_of(i)] @ self.img_emb[self.index_of(j)]) >= 0.92)
                     if same_group or near:
                         oc = claims_by_attr(extract_claims(self.items[j], self.pack))
-                        diff = [a for a in ("colour", "material", "category") if a in oc and a in claimed and oc[a] != claimed[a]]
+                        diff = [a for a in ("colour", "material", "category")
+                                if a in oc and a in claimed and not agrees(self.pack, a, oc[a], claimed[a])]
                         sibs.append({"id": j, "title": self.items[j].title, "conflicts": diff,
                                      "relation": "same product" if same_group else "near-duplicate photo"})
                 if sibs:

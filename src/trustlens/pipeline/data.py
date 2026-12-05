@@ -140,7 +140,9 @@ def load_myntra(styles_csv: Path, images_dir: Path, limit: int) -> list[Item]:
                             image_path=str(p), seller="myntra",
                             attributes={"category": _norm(row.get("articleType", ""), _CAT_MAP, vocab["category"]),
                                         "colour": _norm(row.get("baseColour", ""), _COL_MAP, vocab["colour"]),
-                                        "gender": gender, "brand": "generic"}))
+                                        # no brand: styles.csv has no brand column, and a made-up "generic"
+                                        # made every real Nike/Adidas/Puma title contradict its own table
+                                        "gender": gender}))
             if len(out) >= limit:
                 break
     return out
