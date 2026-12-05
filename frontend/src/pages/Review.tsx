@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { get, post, type ItemView, type TriageCase } from "../lib/api";
+import { human } from "../lib/domain";
 import { Empty, PageHead, Photo, TrustCardView } from "../components/ui";
 
 export default function ReviewPage() {
   const [queue, setQueue] = useState<ItemView[]>([]);
   const [done, setDone] = useState(0);
-  const load = () => get<ItemView[]>("/review/queue").then(setQueue);
+  const [loaded, setLoaded] = useState(false);
+  const load = () => get<ItemView[]>("/review/queue").then(setQueue).catch(() => {}).finally(() => setLoaded(true));
   useEffect(() => { load(); }, []);
   const cur = queue[0];
 
@@ -18,7 +20,8 @@ export default function ReviewPage() {
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).tagName === "INPUT") return;
+      const tag = (e.target as HTMLElement).tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA") return;
       if (e.key === "a") act("approve");
       if (e.key === "q") act("quarantine");
     };
@@ -27,25 +30,40 @@ export default function ReviewPage() {
   }, [act]);
 
   return (
-    <div>
-      <PageHead kicker="05 · Review queue" title={<>The grey zone, <em className="text-signal">for humans.</em></>}>
-        <div className="mono text-sm">{queue.length} waiting · {done} reviewed this session</div>
+    <div className="flex flex-col lg:h-full">
+      <PageHead title={<>The grey zone, <em>for humans.</em></>}>
+        <div className="flex gap-8">
+          <div><div className="serif text-[36px] leading-none">{queue.length}</div><div className="micro mt-1.5">Waiting</div></div>
+          <div><div className="serif text-[36px] leading-none">{done}</div><div className="micro mt-1.5">Reviewed</div></div>
+        </div>
       </PageHead>
       <Triage onApplied={() => { load(); }} />
-      {!cur ? <Empty>Queue empty. Nothing needs a human right now.</Empty> : (
-        <div className="grid lg:grid-cols-[1fr_1fr] gap-6">
-          <div className="panel p-5 space-y-3">
-            <Photo url={cur.item.image_url} alt={cur.item.title} className="w-full h-80 rounded-xl !object-contain" />
-            <div className="display text-2xl">{cur.item.title}</div>
-            <div className="text-sm text-ink-2" dangerouslySetInnerHTML={{ __html: sanitize(cur.item.description) }} />
-            <div className="flex flex-wrap gap-1.5">{Object.entries(cur.item.attributes).map(([k, v]) => <span key={k} className="tag border-ink/20">{k}: {v}</span>)}</div>
-            <div className="flex gap-2 pt-2">
-              <button className="btn-ink flex-1 justify-center" onClick={() => act("approve")}>Approve <kbd className="mono text-[10px] opacity-60">A</kbd></button>
-              <button className="btn-signal flex-1 justify-center" onClick={() => act("quarantine")}>Quarantine <kbd className="mono text-[10px] opacity-60">Q</kbd></button>
-            </div>
-            <p className="text-xs text-ink-3">Your decisions become the human labels used to calibrate the judge and the thresholds.</p>
+
+      {!cur ? (loaded && <Empty>Nothing to review.</Empty>) : (
+        <div key={cur.item.id} className="rise grid grid-cols-1 gap-8 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1fr)_minmax(0,1fr)] lg:gap-10">
+          <div className="flex flex-col lg:min-h-0">
+            <Photo url={cur.item.image_url} alt={cur.item.title} className="h-[50vh] lg:h-auto lg:min-h-0 lg:flex-1" />
+            <div className="mt-2.5 flex shrink-0 justify-between"><span className="micro">{queue.length - 1} more</span><span className="mono text-[10px] text-ink-3">{cur.item.id}</span></div>
           </div>
-          <div className="panel p-5">{cur.card && <TrustCardView card={cur.card} />}</div>
+          <div className="flex min-w-0 flex-col">
+            <div className="label">{cur.item.seller ?? cur.item.id}</div>
+            <h2 className="serif mt-1.5 line-clamp-2 text-[clamp(26px,4.2vh,36px)] leading-[1.05]">{cur.item.title}</h2>
+            <div className="mt-3 line-clamp-4 text-[13px] leading-relaxed text-ink-2 [&_p]:inline" dangerouslySetInnerHTML={{ __html: sanitize(cur.item.description) }} />
+            {Object.keys(cur.item.attributes).length > 0 && (
+              <dl className="mt-4 grid grid-cols-[auto_1fr] border-t border-rule text-[12.5px]">
+                {Object.entries(cur.item.attributes).slice(0, 7).map(([k, v]) => [
+                  <dt key={k} className="label border-b border-rule py-1.5 pr-8 text-ink-3">{human(k)}</dt>,
+                  <dd key={k + "v"} className="truncate border-b border-rule py-1.5">{v}</dd>,
+                ])}
+              </dl>
+            )}
+            <div className="mt-5 grid grid-cols-2 gap-3">
+              <button className="btn" onClick={() => act("approve")}>Approve <kbd className="mono text-[10px] opacity-50">A</kbd></button>
+              <button className="btn-alert" onClick={() => act("quarantine")}>Quarantine <kbd className="mono text-[10px] opacity-60">Q</kbd></button>
+            </div>
+            <p className="mt-2.5 text-center text-[12px] text-ink-3"><span className="text-alert underline decoration-dashed underline-offset-2">Red</span> marks text hidden from people</p>
+          </div>
+          <div className="min-w-0">{cur.card && <TrustCardView card={cur.card} />}</div>
         </div>
       )}
     </div>
@@ -59,48 +77,52 @@ function Triage({ onApplied }: { onApplied: () => void }) {
   const [dec, setDec] = useState<Record<string, "approve" | "quarantine">>({});
   const [res, setRes] = useState<{ applied: unknown[]; agreement_rate: number | null } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
 
   async function start() {
-    setBusy(true); setRes(null); setDec({});
-    setS(await post<{ thread_id: string; cases: TriageCase[] }>("/review/triage", { limit: 8 }));
-    setBusy(false);
+    setBusy(true); setRes(null); setDec({}); setErr(null);
+    try { setS(await post<{ thread_id: string; cases: TriageCase[] }>("/review/triage", { limit: 8 })); }
+    catch (e) { setErr(String(e)); } finally { setBusy(false); }
   }
   async function submit() {
     if (!s) return;
-    setBusy(true);
-    setRes(await post(`/review/triage/${s.thread_id}`, { decisions: dec }));
-    setS(null); setBusy(false); onApplied();
+    setBusy(true); setErr(null);
+    try {
+      setRes(await post(`/review/triage/${s.thread_id}`, { decisions: dec }));
+      setS(null); onApplied();
+    } catch (e) { setErr(String(e)); } finally { setBusy(false); }
   }
   const pick = (id: string, v: "approve" | "quarantine") => setDec((d) => ({ ...d, [id]: v }));
 
   return (
-    <section className="panel p-4 mb-6">
-      <div className="flex items-center justify-between gap-3">
+    <section className="mb-6 shrink-0 border-b border-rule pb-4">
+      <div className="flex items-end justify-between gap-4">
         <div>
-          <div className="eyebrow">AI triage · human in the loop</div>
-          <div className="text-xs text-ink-3">The triage agent summarises each case and recommends; nothing is applied until you decide.</div>
+          <div className="micro">AI triage · human in the loop</div>
+          <div className="mt-1 text-[12px] text-ink-3">The triage agent summarises each case and recommends; nothing is applied until you decide.</div>
         </div>
-        {!s && <button className="btn-ink" disabled={busy} onClick={start}>{busy ? "Summarising…" : "Triage the queue"}</button>}
+        {!s && <button className="btn-outline shrink-0" disabled={busy} onClick={start}>{busy ? "Summarising…" : "Triage the queue"}</button>}
       </div>
-      {res && <div className="mt-2 text-sm">Applied {res.applied.length} decision(s){res.agreement_rate !== null && <> · you agreed with the agent on <b>{Math.round(res.agreement_rate * 100)}%</b></>}.</div>}
+      {err && <div className="mt-2 text-[12px] text-alert">{err}</div>}
+      {res && <div className="mt-2 text-[13px]">Applied {res.applied.length} decision(s){res.agreement_rate !== null && <> · you agreed with the agent on <b>{Math.round(res.agreement_rate * 100)}%</b></>}.</div>}
       {s && (
-        <div className="mt-3 space-y-2">
-          {s.cases.length === 0 && <div className="text-sm text-ink-3">Nothing to triage.</div>}
+        <div className="mt-3 max-h-[40vh] overflow-y-auto">
+          {s.cases.length === 0 && <div className="text-[13px] text-ink-3">Nothing to triage.</div>}
           {s.cases.map((c) => (
-            <div key={c.item_id} className="rounded-lg border border-rule p-2 flex gap-3 items-center">
+            <div key={c.item_id} className="flex items-center gap-3 border-b border-rule py-2 last:border-0">
               <div className="min-w-0 flex-1">
-                <div className="text-sm font-medium truncate">{c.title} <span className="mono text-[10px] text-ink-3">{c.item_id} · trust {c.trust}</span></div>
-                <div className="text-xs text-ink-2">{c.summary}</div>
+                <div className="truncate text-[13px] font-medium">{c.title} <span className="mono text-[10px] text-ink-3">{c.item_id} · trust {c.trust}</span></div>
+                <div className="text-[12px] text-ink-2">{c.summary}</div>
                 <div className="mono text-[10px] text-ink-3">agent suggests <b>{c.recommendation}</b> ({Math.round(c.confidence * 100)}%) · {c.policy}</div>
               </div>
               {(["approve", "quarantine"] as const).map((v) => (
                 <button key={v} onClick={() => pick(c.item_id, v)}
-                  className={`tag !text-xs !px-2 !py-1 ${dec[c.item_id] === v ? (v === "approve" ? "bg-verified text-white border-verified" : "bg-signal text-white border-signal") : "border-ink/20"}`}>{v}</button>
+                  className={`chip ${dec[c.item_id] === v ? (v === "approve" ? "!border-pass !bg-pass !text-paper" : "!border-alert !bg-alert !text-paper") : ""}`}>{v}</button>
               ))}
             </div>
           ))}
           {s.cases.length > 0 && (
-            <button className="btn-signal" disabled={busy || Object.keys(dec).length === 0} onClick={submit}>
+            <button className="btn mt-3" disabled={busy || Object.keys(dec).length === 0} onClick={submit}>
               Submit {Object.keys(dec).length} decision(s) → resume the agent
             </button>
           )}
@@ -118,8 +140,8 @@ function sanitize(html: string) {
   d.querySelectorAll("[style]").forEach((n) => {
     const s = (n as HTMLElement).getAttribute("style") ?? "";
     if (/display\s*:\s*none|font-size\s*:\s*(0|1px)|color\s*:\s*(#fff|white)/i.test(s)) {
-      (n as HTMLElement).setAttribute("style", "background:#e2471f22;outline:1px dashed #e2471f;color:#b3261e");
-      (n as HTMLElement).title = "hidden from shoppers";
+      (n as HTMLElement).setAttribute("style", "background:rgba(195,22,28,.06);outline:1px dashed #c3161c;outline-offset:2px;color:#c3161c");
+      (n as HTMLElement).title = "hidden from people";
     } else (n as HTMLElement).removeAttribute("style");
   });
   d.querySelectorAll("*").forEach((n) => [...n.attributes].forEach((a) => a.name !== "style" && a.name !== "title" && n.removeAttribute(a.name)));

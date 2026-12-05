@@ -23,7 +23,7 @@ from sse_starlette.sse import EventSourceResponse
 from trustlens import runtime, tools
 from trustlens.agents.assistant import ask
 from trustlens.agents.verifier import verify_items
-from trustlens.config import get_settings
+from trustlens.config import PACK_DIR, get_settings
 from trustlens.ingest import items_from_rows, read_rows
 from trustlens.pipeline.attacks import make_attack
 from trustlens.schemas import AssistantAnswer, Item, TrustCard, Verdict
@@ -59,7 +59,10 @@ def config() -> dict[str, Any]:
     s = get_settings()
     return {"profile": s.profile, "pack": s.pack["name"], "item_noun": s.pack.get("item_noun", "item"),
             "attacks": s.pack.get("attacks", []), "verifier": s.params["verifier"],
-            "services": {"llm": s.llm_url, "qdrant": s.qdrant_url or "embedded", "mlflow": s.mlflow_uri}}
+            "services": {"llm": s.llm_url, "qdrant": s.qdrant_url or "embedded", "mlflow": s.mlflow_uri},
+            # lets the UI label fields and build examples from the active domain pack (no shopping hard-coding)
+            "fields": s.pack.get("fields", {}), "claims": s.pack.get("claims", {}),
+            "packs": sorted(p.stem for p in PACK_DIR.glob("*.yaml"))}
 
 
 @app.get("/stats")
