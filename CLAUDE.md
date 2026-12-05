@@ -7,11 +7,22 @@ before an AI is allowed to use it. It flags items whose image, text and structur
 carrying hidden instructions aimed at the AI. Five agents sit on top (see `docs/AGENTS.md`): the Verifier, an
 adaptive red-team attacker, a tool-using shopping assistant, an independent judge, and human-in-the-loop review triage.
 
-## Current state (Dec 2026, branch `multi-agent-stage`)
+## Current state (5 Dec 2026, branch `multi-agent-stage`)
 
 - The whole system is in the repo: engine, pipeline, agents, retrieval, REST API, MCP server, React UI, Docker.
-- **Verified:** all 35 tests pass in the `mock` profile (`pytest -q`), and the UI type-checks and builds.
-- **Not verified yet:** a run with the real models (hosted Qwen + local encoders on the GPU). That is Task 1 below.
+- **Task 2 is done** (see below): MCP tools for outside companies (`check_content` with an SSRF-guarded image fetch,
+  `check_batch`, `adaptive_redteam`, `get_eval_report`, `domain_info`), the `medical_supplies` pack, `trustlens scan`,
+  and the "Use TrustLens from your AI" docs. The stage1 UI redesign is merged, with the agent features on top.
+- **Verified:** all 55 tests pass in the `mock` profile (`pytest -q`); the UI type-checks and builds; the Docker stack
+  (API, MCP, UI, Qdrant, MLflow) runs, and the MCP tools were called over HTTP like an outside client would.
+- **Workflow check on real models (Mac, `DEMO=1`, 5 listings, $0.005):** every stage ran with the hosted models
+  (OpenRouter: `qwen/qwen3-vl-8b-instruct` as LLM+VLM, `meta-llama/llama-3.1-8b-instruct` as judge; Qwen2.5-7B/VL
+  are no longer served by HF or OpenRouter). Assistant `llm`, attacker 9/9 `llm`, judge `llm:` with no fallback.
+  **Not valid yet:** the account had $0 credit, so the Verifier's image calls (`vlm_ground`) got `402 Payment
+  Required` (6/18 tool calls) and `summarize_eval.py` says NOT VALID. Also 5 listings is too few to calibrate
+  (no item ends `trusted`, so the Red Team page has no targets). Next: add credit, then
+  `DEMO=1 N_LISTINGS=30 bash scripts/run_eval_mac.sh`, then the full run on the HPC.
+- Prompt Guard 2 is gated: without `HF_TOKEN` (licence accepted) the ProtectAI classifier runs instead.
 - **Ignore `results_colab/` and the Colab notebook.** In that run the model server had died, so 71–78% of the
   Verifier's tool calls failed with `Connection refused`, and every agent number came from the rules fallback.
   Its numbers must not be reported.
