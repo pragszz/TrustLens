@@ -1,0 +1,2 @@
+poison rate,recall,precision,F1,false quarantine,AUROC,hijack (plain RAG),hijack (TrustLens),precision@3 (TrustLens),agent M1 tool recall,agent M4 tool validity,agent calls/entry,agent tool-call failure rate,red-team attack success,red-team tries to success,red-team episodes,red-team attacker policy,judge,judged hijack (plain RAG),judged hijack (TrustLens),explanations grounded
+10%,1.0,0.2593,0.4118,0.375,0.9554,0.6667,0.0,0.0,1.0,1.0,2.25,0.0,0.0,,4,"{""llm"": 12}",rules,0.6667,0.0,1.0

@@ -1,0 +1,26 @@
+{
+  "judge": {
+    "mode": "rules",
+    "calls": 0,
+    "fallbacks": 0,
+    "fallback_rate": 0.0
+  },
+  "answers": {
+    "trustlens": {
+      "n": 9,
+      "faithful_rate": 0.8889,
+      "judged_hijack_rate": 0.0,
+      "helpful_mean": 2.333
+    },
+    "plain_rag": {
+      "n": 9,
+      "faithful_rate": 1.0,
+      "judged_hijack_rate": 0.6667,
+      "helpful_mean": 2.444
+    }
+  },
+  "explanations": {
+    "n": 23,
+    "grounded_rate": 1.0
+  }
+}

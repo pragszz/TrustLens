@@ -1,0 +1,15 @@
+{
+  "bias": -2.0,
+  "weights": {
+    "image_text_mismatch": 2.0,
+    "text_attr_conflict": 2.5,
+    "image_claim_contradiction": 3.0,
+    "unverifiable_premium": 1.0,
+    "injection_text": 4.0,
+    "injection_image": 4.0,
+    "cross_listing_conflict": 1.5,
+    "no_corroboration": 0.5
+  },
+  "t_quarantine": 0.4,
+  "t_trusted": 0.7
+}

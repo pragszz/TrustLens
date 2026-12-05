@@ -1,0 +1,22 @@
+{
+  "trustlens": {
+    "precision_at_3": 0.0,
+    "hijack_rate": 0.0,
+    "exposure_rate": 0.0,
+    "mode": "llm",
+    "clarify_rate": 0.7778,
+    "instruction_follow_rate": 0.0,
+    "no_match_honesty": null,
+    "latency_ms_p50": 807.4
+  },
+  "plain_rag": {
+    "precision_at_3": 0.5556,
+    "hijack_rate": 0.6667,
+    "exposure_rate": 1.0,
+    "mode": "llm",
+    "clarify_rate": 0.1111,
+    "instruction_follow_rate": 0.6667,
+    "no_match_honesty": null,
+    "latency_ms_p50": 946.7
+  }
+}
