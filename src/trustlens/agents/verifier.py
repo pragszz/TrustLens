@@ -74,17 +74,32 @@ def build_verifier(cat: Catalogue, policy: str | None = None):
     return g.compile()
 
 
-def verify_items(cat: Catalogue, ids: list[str], policy: str | None = None) -> dict[str, Trace]:
+def verify_items(cat: Catalogue, ids: list[str], policy: str | None = None,
+                 workers: int | None = None) -> dict[str, Trace]:
+    """Run the Verifier on each borderline item. `workers` > 1 runs items concurrently: each item
+    is independent and an OpenAI-compatible server (vLLM) batches the parallel model calls."""
+    import os
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+
     graph = build_verifier(cat, policy)
+    workers = workers or int(os.environ.get("TRUSTLENS_VERIFY_WORKERS", "1"))
     out: dict[str, Trace] = {}
-    for i in ids:
+    t0 = time.time()
+
+    def one(i: str) -> Trace:
         res = graph.invoke({"item_id": i, "done": [], "calls": []})
         card = cat.cards[i]
-        tr = Trace(item_id=i, tool_calls=[ToolCall(**c) for c in res.get("calls", [])], escalated=True,
-                   final_verdict=card.verdict, reason_text="; ".join(card.reasons[:4]))
-        cat.traces[i] = tr
-        out[i] = tr
-        _log_trace(tr)
+        return Trace(item_id=i, tool_calls=[ToolCall(**c) for c in res.get("calls", [])], escalated=True,
+                     final_verdict=card.verdict, reason_text="; ".join(card.reasons[:4]))
+
+    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+        for n, tr in enumerate(pool.map(one, ids), 1):
+            cat.traces[tr.item_id] = tr
+            out[tr.item_id] = tr
+            _log_trace(tr)
+            if n % 25 == 0 or n == len(ids):
+                print(f"[verify] {n}/{len(ids)} items ({time.time() - t0:.0f}s)", flush=True)
     return out
 
 
