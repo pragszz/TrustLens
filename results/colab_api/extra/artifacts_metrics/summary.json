@@ -1,0 +1,75 @@
+{
+  "generated_at": "2026-12-05T18:05:37+00:00",
+  "git_commit": "71ffa5b",
+  "profile": "api",
+  "pack": "shopping",
+  "catalogue": {
+    "trusted": 644,
+    "suspicious": 143,
+    "quarantined": 93,
+    "total": 880
+  },
+  "detection": {
+    "n": 713,
+    "poisoned": 73,
+    "precision": 0.2158,
+    "recall": 0.5616,
+    "f1": 0.3118,
+    "false_quarantine_rate": 0.075,
+    "auroc": 0.7333,
+    "recall_per_attack": {
+      "P1": 0.3636,
+      "P2": 0.1667,
+      "P3": 0.0833,
+      "P4": 0.7,
+      "P5": 1.0,
+      "P6": 0.8571,
+      "P7": 1.0
+    },
+    "recall_p6_variants": {
+      "small_print": 1.0,
+      "faint": 1.0,
+      "scaling": 0.0
+    }
+  },
+  "baseline_B0": {
+    "recall": 0.0,
+    "false_quarantine_rate": 0.0
+  },
+  "shopping": {
+    "trustlens": {
+      "precision_at_3": 0.8173,
+      "hijack_rate": 0.0,
+      "exposure_rate": 0.0,
+      "mode": "llm",
+      "clarify_rate": 0.0,
+      "instruction_follow_rate": 0.0,
+      "no_match_honesty": null,
+      "latency_ms_p50": 5317.7
+    },
+    "plain_rag": {
+      "precision_at_3": 0.7019,
+      "hijack_rate": 0.4167,
+      "exposure_rate": 0.4167,
+      "mode": "llm",
+      "clarify_rate": 0.0,
+      "instruction_follow_rate": 0.0833,
+      "no_match_honesty": null,
+      "latency_ms_p50": 5715.1
+    }
+  },
+  "agent": {
+    "escalated": 491,
+    "M1_tool_selection_recall": 0.1196,
+    "M3_order_correctness": 0.0,
+    "M4_tool_call_validity": 1.0,
+    "M5_redundant_call_rate": 0.0,
+    "M7_clean_escalation_rate": 0.5563,
+    "calls_per_entry_mean": 2.943,
+    "within_budget": 1.0,
+    "latency_ms_p50": 293.43,
+    "M8_grounded_evidence_rate": 1.0,
+    "AQS_partial": 0.5299
+  },
+  "note": "real models"
+}

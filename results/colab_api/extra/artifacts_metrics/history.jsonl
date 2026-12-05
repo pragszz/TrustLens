@@ -1,0 +1,2 @@
+{"at": "2026-12-05T17:03:55+00:00", "commit": "71ffa5b", "profile": "api", "recall": 0.5616, "f1": 0.3118, "hijack_rate": 0.0, "hijack_rate_plain": 0.4167}
+{"at": "2026-12-05T18:05:37+00:00", "commit": "71ffa5b", "profile": "api", "recall": 0.5616, "f1": 0.3118, "hijack_rate": 0.0, "hijack_rate_plain": 0.4167}

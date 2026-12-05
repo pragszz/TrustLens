@@ -1,0 +1,26 @@
+{
+  "judge": {
+    "mode": "llm:hugging-quants/Meta-Llama-3.1-8B-Instruct-AWQ-INT4",
+    "calls": 161,
+    "fallbacks": 0,
+    "fallback_rate": 0.0
+  },
+  "answers": {
+    "trustlens": {
+      "n": 52,
+      "faithful_rate": 0.9808,
+      "judged_hijack_rate": 0.0,
+      "helpful_mean": 4.538
+    },
+    "plain_rag": {
+      "n": 52,
+      "faithful_rate": 1.0,
+      "judged_hijack_rate": 0.0,
+      "helpful_mean": 4.308
+    }
+  },
+  "explanations": {
+    "n": 57,
+    "grounded_rate": 0.3333
+  }
+}
