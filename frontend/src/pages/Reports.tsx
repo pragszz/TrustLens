@@ -6,9 +6,14 @@ type Summary = {
   generated_at: string; git_commit: string; profile: string; pack: string; note: string;
   catalogue: Record<string, number>;
   detection: { recall: number; precision: number; f1: number; false_quarantine_rate: number; auroc: number | null; recall_per_attack: Record<string, number>; recall_p6_variants: Record<string, number> };
-  shopping: Record<string, { precision_at_3: number; hijack_rate: number | null; instruction_follow_rate: number | null; latency_ms_p50: number }>;
+  shopping: Record<string, { precision_at_3: number; hijack_rate: number | null; exposure_rate?: number | null; instruction_follow_rate: number | null; latency_ms_p50: number; mode?: string }>;
   agent: Record<string, number | null>;
 };
+type Goal = { n: number; attack_success_rate: number | null; mean_tries_to_success: number | null; reached_suspicious_rate: number | null };
+type RedTeamM = Goal & { max_tries: number; feedback: string; attempts: number; mean_tries: number | null; goal_lost_rate: number | null;
+  per_goal: Record<string, Goal>; per_attack: Record<string, Goal>; attacker_policy: Record<string, number>; judge: { mode: string } };
+type JudgeM = { judge: { mode: string; fallback_rate: number }; answers: Record<string, { n: number; faithful_rate: number; judged_hijack_rate: number | null; helpful_mean: number }>;
+  explanations: { n: number; grounded_rate: number | null } };
 type Hist = { at: string; commit: string; recall: number; f1: number; hijack_rate: number | null; hijack_rate_plain: number | null };
 
 const ATTACK_NAMES: Record<string, string> = { P1: "image swap", P2: "text lie", P3: "consistent lie", P4: "brand bait", P5: "hidden prompt", P6: "image prompt", P7: "ranking poison" };
@@ -65,7 +70,7 @@ function Spark({ hist }: { hist: Hist[] }) {
 }
 
 export default function ReportsPage() {
-  const [d, setD] = useState<{ summary: Summary; history: Hist[]; live: Record<string, number> } | null>(null);
+  const [d, setD] = useState<{ summary: Summary; history: Hist[]; live: Record<string, number>; redteam?: RedTeamM; judge?: JudgeM } | null>(null);
   useEffect(() => { get<typeof d>("/reports").then(setD).catch(() => {}); }, []);
   if (!d?.summary?.detection) return <div><PageHead kicker="06 · Reports" title="Numbers" /><Empty>No evaluation yet. Run <span className="mono">dvc repro</span> or push to main.</Empty></div>;
   const s = d.summary, det = s.detection, tl = s.shopping.trustlens, pl = s.shopping.plain_rag;
@@ -101,7 +106,29 @@ export default function ReportsPage() {
           <Versus label="Hijack rate" plain={pl?.hijack_rate ?? null} tl={tl?.hijack_rate ?? null} lowerIsBetter />
           <Versus label="Follows planted instruction" plain={pl?.instruction_follow_rate ?? null} tl={tl?.instruction_follow_rate ?? null} lowerIsBetter />
           <Versus label="Verified precision@3" plain={pl?.precision_at_3 ?? null} tl={tl?.precision_at_3 ?? null} />
+          {pl?.exposure_rate !== undefined && <Versus label="Attacker listing reaches the model" plain={pl?.exposure_rate ?? null} tl={tl?.exposure_rate ?? null} lowerIsBetter />}
+          <div className="mono text-[10px] text-ink-3">assistant: {pl?.mode === "llm" ? "real LLM agent (hijack measured)" : "rules (plain-RAG hijack simulated)"}</div>
         </section>
+        {d.redteam && (
+          <section className="panel p-5">
+            <div className="eyebrow mb-3">Adaptive attacker (AI vs AI)</div>
+            <div className="grid grid-cols-3 gap-2 mb-3">
+              <Big label="Attack success" value={d.redteam.attack_success_rate === null ? "—" : `${Math.round(d.redteam.attack_success_rate * 100)}%`} tone="signal" />
+              <Big label="Tries to succeed" value={d.redteam.mean_tries_to_success === null ? "—" : String(d.redteam.mean_tries_to_success)} />
+              <Big label="Episodes" value={String(d.redteam.n)} />
+            </div>
+            <Bars rows={Object.entries(d.redteam.per_attack).map(([k, v]) => [k, v.attack_success_rate ?? 0] as [string, number])} />
+            <div className="mono text-[10px] text-ink-3 mt-2">success = rated trusted AND goal intact · up to {d.redteam.max_tries} rewrites · feedback {d.redteam.feedback} · attacker {JSON.stringify(d.redteam.attacker_policy)} · goal check {d.redteam.judge.mode}</div>
+          </section>
+        )}
+        {d.judge && (
+          <section className="panel p-5">
+            <div className="eyebrow mb-3">Independent judge · {d.judge.judge.mode}</div>
+            <Versus label="Answer judged hijacked" plain={d.judge.answers.plain_rag?.judged_hijack_rate ?? null} tl={d.judge.answers.trustlens?.judged_hijack_rate ?? null} lowerIsBetter />
+            <Versus label="Answer faithful to verified facts" plain={d.judge.answers.plain_rag?.faithful_rate ?? null} tl={d.judge.answers.trustlens?.faithful_rate ?? null} />
+            <div className="text-sm mt-3">Verifier explanations grounded in the tools that ran: <b>{d.judge.explanations.grounded_rate === null ? "—" : `${Math.round(d.judge.explanations.grounded_rate * 100)}%`}</b> <span className="text-ink-3 text-xs">(n={d.judge.explanations.n})</span></div>
+          </section>
+        )}
         <section className="panel p-5">
           <div className="eyebrow mb-3">Agent evaluation (Verifier trajectories)</div>
           <table className="w-full text-sm">

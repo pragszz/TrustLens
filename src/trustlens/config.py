@@ -6,6 +6,7 @@ Environment variables (set per laptop in .env, see docs/MULTI_LAPTOP.md):
   LLM_URL             OpenAI-compatible endpoint (llama.cpp server), e.g. http://laptop2:8000/v1
   VLM_URL             same server or a second one for the VLM
   LLM_API_KEY/LLM_MODEL, VLM_API_KEY/VLM_MODEL   hosted open-weight models instead of llama.cpp
+  JUDGE_MODEL/JUDGE_URL/JUDGE_API_KEY   independent judge model (different family), defaults to LLM host
   QDRANT_URL          http://laptop2:6333  (empty -> embedded local Qdrant in ./artifacts/qdrant)
   MLFLOW_TRACKING_URI http://laptop2:5000  (empty -> tracking disabled)
   DATA_DIR / ARTIFACTS_DIR
@@ -39,6 +40,9 @@ class Settings:
     vlm_api_key: str | None = None
     llm_model: str = "llm"
     vlm_model: str = "vlm"
+    judge_url: str | None = None
+    judge_api_key: str | None = None
+    judge_model: str | None = None
     extra: dict[str, Any] = field(default_factory=dict)
 
     @property
@@ -81,6 +85,10 @@ def get_settings() -> Settings:
         vlm_api_key=os.environ.get("VLM_API_KEY") or os.environ.get("LLM_API_KEY") or None,
         llm_model=os.environ.get("LLM_MODEL") or "llm",
         vlm_model=os.environ.get("VLM_MODEL") or "vlm",
+        # Judge: a DIFFERENT model family from the assistant (e.g. Llama vs Qwen); same host by default
+        judge_url=os.environ.get("JUDGE_URL") or os.environ.get("LLM_URL") or None,
+        judge_api_key=os.environ.get("JUDGE_API_KEY") or os.environ.get("LLM_API_KEY") or None,
+        judge_model=os.environ.get("JUDGE_MODEL") or None,
     )
 
 

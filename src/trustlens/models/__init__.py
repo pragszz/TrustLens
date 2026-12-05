@@ -76,6 +76,16 @@ def get_llm() -> LLM:
     return OpenAILLM(s.llm_url, model=s.llm_model, api_key=s.llm_api_key)
 
 
+@lru_cache(maxsize=1)
+def get_judge() -> LLM:
+    """Independent judge (different model family). RulesLLM when no JUDGE_MODEL is set: the judge
+    agent then grades with rules and labels its output `mode: rules`."""
+    s = get_settings()
+    if s.mock or not s.judge_url or not s.judge_model:
+        return RulesLLM()
+    return OpenAILLM(s.judge_url, model=s.judge_model, api_key=s.judge_api_key)
+
+
 def reset_models() -> None:
-    for f in (get_embedder, get_injection, get_nli, get_ocr, get_vlm, get_llm):
+    for f in (get_embedder, get_injection, get_nli, get_ocr, get_vlm, get_llm, get_judge):
         f.cache_clear()

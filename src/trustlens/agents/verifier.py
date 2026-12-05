@@ -78,7 +78,7 @@ def build_verifier(cat: Catalogue, policy: str | None = None):
 
 
 def verify_items(cat: Catalogue, ids: list[str], policy: str | None = None,
-                 workers: int | None = None) -> dict[str, Trace]:
+                 workers: int | None = None, verbose: bool = True) -> dict[str, Trace]:
     """Run the Verifier on each borderline item. `workers` > 1 runs items concurrently: each item
     is independent and an OpenAI-compatible server (vLLM) batches the parallel model calls."""
     import os
@@ -101,7 +101,7 @@ def verify_items(cat: Catalogue, ids: list[str], policy: str | None = None,
             cat.traces[tr.item_id] = tr
             out[tr.item_id] = tr
             _log_trace(tr)
-            if n % 25 == 0 or n == len(ids):
+            if verbose and (n % 25 == 0 or n == len(ids)):
                 print(f"[verify] {n}/{len(ids)} items ({time.time() - t0:.0f}s)", flush=True)
     return out
 

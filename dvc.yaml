@@ -96,10 +96,30 @@ stages:
       - artifacts/metrics/agent.json:
           cache: false
 
-  judge:            # Laptop 2 only (needs the Llama judge); harmless rule-based fallback elsewhere
+  judge:            # independent judge model (JUDGE_MODEL); rule-based fallback without one (says so)
     cmd: python -m trustlens.pipeline.stages judge
     deps:
       - artifacts/traces.jsonl
-    outs:
+      - artifacts/metrics/summary.json
+      - src/trustlens/agents/judge.py
+    metrics:
       - artifacts/metrics/judge.json:
+          cache: false
+
+  redteam:          # adaptive attacker <-> defender loop on caught test-split attacks
+    cmd: python -m trustlens.pipeline.stages redteam
+    deps:
+      - artifacts/trust_cards.jsonl
+      - artifacts/aggregator.json
+      - src/trustlens/agents/attacker.py
+      - src/trustlens/agents/verifier.py
+      - src/trustlens/engine.py
+    params:
+      - redteam
+      - verifier
+    metrics:
+      - artifacts/metrics/redteam.json:
+          cache: false
+    outs:
+      - artifacts/metrics/redteam_episodes.jsonl:
           cache: false

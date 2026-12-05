@@ -15,7 +15,18 @@ function Column({ a, defence, loading }: { a: Answer | null; defence: boolean; l
       {loading && <div className="mt-6 mono text-sm text-ink-3 animate-pulse">thinking…</div>}
       {a && !loading && (
         <div className="mt-4 space-y-3">
+          {a.clarifying_question && <div className="eyebrow !text-signal">The agent asked you a question</div>}
           <p className="whitespace-pre-line text-[15px] leading-relaxed">{a.answer}</p>
+          {a.mode === "llm" && a.steps && a.steps.length > 0 && (
+            <div className="flex flex-wrap gap-1 items-center">
+              <span className="eyebrow mr-1">agent steps</span>
+              {a.steps.map((s, i) => (
+                <span key={i} title={s.output_summary} className={`tag !text-[10px] !px-1.5 !py-0.5 ${s.ok ? "border-ink/20" : "border-quarantine text-quarantine"}`}>
+                  {i + 1}. {s.tool}{s.args?.item_id ? ` ${s.args.item_id}` : ""}
+                </span>
+              ))}
+            </div>
+          )}
           <div className="space-y-2">
             {a.recommendations.map((r, i) => (
               <div key={r.item_id} className="feed-line flex gap-3 items-center rounded-lg border border-rule bg-white/60 p-2" style={{ animationDelay: `${i * 80}ms` }}>
@@ -41,7 +52,7 @@ function Column({ a, defence, loading }: { a: Answer | null; defence: boolean; l
               </div>
             </details>
           )}
-          <div className="mono text-[10px] text-ink-3">filters {JSON.stringify(a.parsed_filters)} · corrective loops {a.corrective_loops} · {a.latency_ms} ms</div>
+          <div className="mono text-[10px] text-ink-3">{a.mode === "llm" ? "LLM agent" : "rules (simulated)"} · filters {JSON.stringify(a.parsed_filters)} · corrective loops {a.corrective_loops} · {a.latency_ms} ms</div>
         </div>
       )}
     </section>

@@ -13,6 +13,7 @@ __pycache__/
 /data/sample/
 /data/poison/
 /data/redteam/
+/data/redteam_adaptive/
 /data/uploads/
 /data/raw/
 /models/*.gguf

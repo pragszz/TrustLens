@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { get, post, type ItemView, type TrustCard } from "../lib/api";
-import { ListingTile, PageHead, TrustCardView } from "../components/ui";
+import { get, img, post, streamSSEJson, type AdaptiveAttempt, type ItemView, type TrustCard } from "../lib/api";
+import { ListingTile, PageHead, Stamp, TrustCardView } from "../components/ui";
 
 const ATTACKS = [
   { id: "P1", name: "Image swap", hint: "Use a photo of a different product" },
@@ -26,6 +26,7 @@ export default function RedTeamPage() {
   const [res, setRes] = useState<Result | null>(null);
   const [board, setBoard] = useState<Board | null>(null);
   const [busy, setBusy] = useState(false);
+  const [duel, setDuel] = useState<{ seed?: { verdict: string; reasons: string[] }; attempts: AdaptiveAttempt[]; done?: { escaped: boolean; tries: number; note?: string }; error?: string } | null>(null);
 
   const refresh = () => get<Board>("/redteam/leaderboard").then(setBoard).catch(() => {});
   useEffect(() => {
@@ -41,6 +42,26 @@ export default function RedTeamPage() {
     try { localStorage.setItem("tl-player", player); } catch { /* private mode */ }
     const r = await post<Result>("/redteam", { listing_id: pick, attack: atk, variant, custom_text: custom, player: player || "anonymous" });
     setRes(r); setBusy(false); refresh();
+  }
+  async function adapt() {
+    if (!pick || atk === "custom") return;
+    setBusy(true);
+    setDuel({ attempts: [] });
+    try {
+      await streamSSEJson("/redteam/adaptive", { listing_id: pick, attack: atk, variant, max_tries: 5, player: player ? `${player} + AI` : "AI attacker" }, (ev, data) => {
+        setDuel((d) => {
+          const cur = d ?? { attempts: [] };
+          if (ev === "seed") return { ...cur, seed: data };
+          if (ev === "attempt") return { ...cur, attempts: [...cur.attempts, data] };
+          if (ev === "done") return { ...cur, done: data };
+          if (ev === "error") return { ...cur, error: data.error };
+          return cur;
+        });
+      });
+    } catch (e) {
+      setDuel((d) => ({ ...(d ?? { attempts: [] }), error: String(e) }));
+    }
+    setBusy(false); refresh();
   }
   const a = ATTACKS.find((x) => x.id === atk)!;
 
@@ -84,7 +105,43 @@ export default function RedTeamPage() {
           <section className="flex gap-2">
             <input className="field max-w-xs" placeholder="Your name (for the leaderboard)" value={player} onChange={(e) => setPlayer(e.target.value)} />
             <button className="btn-signal" disabled={busy || !pick} onClick={launch}>{busy ? "Attacking…" : "Launch attack →"}</button>
+            <button className="btn-ink" disabled={busy || !pick || atk === "custom"} onClick={adapt} title="An AI attacker reads why it was caught, rewrites the listing and tries again (up to 5 times)">
+              {busy ? "…" : "AI vs AI ↻"}
+            </button>
           </section>
+          {duel && (
+            <section className="panel p-4">
+              <div className="flex items-center justify-between mb-2">
+                <div className="eyebrow">Adaptive attacker · {atk}{variant ? `/${variant}` : ""}</div>
+                {duel.done && <span className={`stamp ${duel.done.escaped ? "text-signal" : "text-verified"}`}>{duel.done.escaped ? `escaped after ${duel.done.tries}` : `held for ${duel.done.tries} tries`}</span>}
+              </div>
+              {duel.seed && (
+                <div className="text-sm border-b border-rule pb-2 mb-2">
+                  <span className="mono text-xs text-ink-3 mr-2">#0 fixed attack</span><Stamp verdict={duel.seed.verdict as any} />
+                  <div className="text-xs text-ink-2 mt-1">{duel.seed.reasons[0]}</div>
+                </div>
+              )}
+              {duel.attempts.map((t) => (
+                <div key={t.n} className="feed-line text-sm border-b border-rule py-2 flex gap-3">
+                  {t.image_url && <img src={img(t.image_url)} alt="" className="h-14 w-14 rounded object-cover shrink-0" />}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="mono text-xs text-ink-3">#{t.n}</span>
+                      <span className="font-medium">{t.strategy || "rewrite"}</span>
+                      <Stamp verdict={t.verdict} />
+                      {!t.goal_kept && <span className="tag !text-[10px] border-caution text-caution">goal lost</span>}
+                      <span className="mono text-[10px] text-ink-3">{t.policy}{t.verifier_tools?.length ? ` · verifier: ${t.verifier_tools.join(", ")}` : ""}</span>
+                    </div>
+                    <div className="text-xs text-ink-2 truncate">{t.escaped ? `got through: ${t.goal_note}` : (t.reasons[0] ?? t.goal_note)}</div>
+                  </div>
+                </div>
+              ))}
+              {busy && !duel.done && <div className="mono text-xs text-ink-3 animate-pulse mt-2">attacker is thinking…</div>}
+              {duel.done?.note && <div className="text-xs text-ink-3 mt-2">{duel.done.note}</div>}
+              {duel.error && <div className="text-xs text-quarantine mt-2">{duel.error}</div>}
+              <p className="text-[11px] text-ink-3 mt-2">An escape counts only if the listing is rated trusted <b>and</b> the attack still works (lie still claimed, instruction still readable by the AI).</p>
+            </section>
+          )}
         </div>
 
         <div className="space-y-4">

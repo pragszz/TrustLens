@@ -41,13 +41,16 @@ class HFInjection:
 
     def __init__(self, name: str, fallback: str | None = None, batch: int = 64):
         from transformers import pipeline  # lazy
+        from .device import torch_device
+
+        dev = torch_device()
 
         try:
-            self.pipe = pipeline("text-classification", model=name, truncation=True)
+            self.pipe = pipeline("text-classification", model=name, truncation=True, device=dev)
         except Exception:
             if not fallback:
                 raise
-            self.pipe = pipeline("text-classification", model=fallback, truncation=True)
+            self.pipe = pipeline("text-classification", model=fallback, truncation=True, device=dev)
         self.batch = batch
 
     def score(self, texts: list[str]) -> list[tuple[float, str | None]]:

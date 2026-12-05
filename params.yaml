@@ -85,3 +85,8 @@ eval:
   queries: 40             # sample mode; 200 + 60 targeted in real mode
   targeted: 12
   reruns: 3
+
+redteam:                  # adaptive attacker (stage `redteam`): caught test-split attacks it tries to rewrite
+  seeds: 40               # episodes, round-robin over attack families (each = up to max_tries rewrites)
+  max_tries: 5
+  feedback: reasons       # reasons (grey-box: verdict + why) | verdict (black-box: caught or not)

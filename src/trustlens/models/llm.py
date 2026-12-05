@@ -14,12 +14,37 @@ from .http import ModelServerError, post_json
 class LLM(Protocol):
     def choose_tools(self, state: dict[str, Any], tools: list[str], budget: int) -> list[str]: ...
     def write_answer(self, query: str, recs: list[dict[str, Any]], filtered: int) -> str: ...
+    def chat_json(self, system: str, user: str, max_tokens: int = 400) -> dict[str, Any] | None: ...
+    def chat_text(self, system: str, user: str, max_tokens: int = 400) -> str | None: ...
+
+
+def parse_json(text: str | None) -> dict[str, Any] | None:
+    """First {...} object in a model reply (models wrap JSON in prose or ``` fences)."""
+    if not text:
+        return None
+    m = re.search(r"\{.*\}", text, re.S)
+    if not m:
+        return None
+    try:
+        out = json.loads(m.group(0))
+    except json.JSONDecodeError:
+        return None
+    return out if isinstance(out, dict) else None
 
 
 DEEP_ORDER = ["vlm_ground", "ocr_image", "scan_injection", "corroborate", "nli_check"]
 
 
 class RulesLLM:
+    """Deterministic stand-in. The free-form agents (attacker, assistant, judge, triage) see None
+    from chat_json/chat_text and run their own rule policy, recorded as `policy: rules` in traces."""
+
+    def chat_json(self, system: str, user: str, max_tokens: int = 400) -> dict[str, Any] | None:
+        return None
+
+    def chat_text(self, system: str, user: str, max_tokens: int = 400) -> str | None:
+        return None
+
     def choose_tools(self, state: dict[str, Any], tools: list[str], budget: int) -> list[str]:
         sig = state.get("signals", {})
         plan: list[str] = []
@@ -67,6 +92,19 @@ class OpenAILLM:
         data = post_json(self.client, f"{self.base_url}/chat/completions", {
             "model": self.model, "messages": messages, "temperature": 0, "max_tokens": max_tokens})
         return data["choices"][0]["message"]["content"]
+
+    def chat_text(self, system: str, user: str, max_tokens: int = 400) -> str | None:
+        """None on a bad reply (caller falls back to rules and records it); a dead server raises."""
+        try:
+            return self._chat([{"role": "system", "content": system}, {"role": "user", "content": user}],
+                              max_tokens=max_tokens)
+        except ModelServerError:
+            raise
+        except Exception:
+            return None
+
+    def chat_json(self, system: str, user: str, max_tokens: int = 400) -> dict[str, Any] | None:
+        return parse_json(self.chat_text(system, user, max_tokens))
 
     def choose_tools(self, state: dict[str, Any], tools: list[str], budget: int) -> list[str]:
         user = (f"Signals (0=fine, 1=bad): {json.dumps(state.get('signals', {}))}\n"

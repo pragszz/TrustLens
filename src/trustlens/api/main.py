@@ -6,6 +6,7 @@ import asyncio
 import csv
 import io
 import json
+import queue
 import random
 import threading
 import time
@@ -333,11 +334,128 @@ def redteam(r: RedTeam) -> dict[str, Any]:
     return entry | _item_view(new.id)
 
 
+class Adaptive(BaseModel):
+    listing_id: str
+    attack: str = "P5"
+    variant: str | None = None
+    max_tries: int = 5
+    player: str = "AI attacker"
+
+
+ADAPTIVE_IMAGES: dict[str, str] = {}
+
+
+@app.post("/redteam/adaptive")
+def redteam_adaptive(r: Adaptive):
+    """AI vs AI, streamed: the fixed attack first, then the adaptive attacker rewrites it after each
+    rejection until it escapes or runs out of tries. Runs on a fork: the live catalogue is untouched."""
+    from trustlens.agents.attacker import attack_episode
+    from trustlens.agents.judge import Judge
+
+    c = cat()
+    if r.listing_id not in c.items:
+        raise HTTPException(404)
+    if r.attack not in get_settings().pack.get("attacks", []):
+        raise HTTPException(400, f"attack {r.attack} not in this pack")
+    q: queue.Queue = queue.Queue()
+
+    def work() -> None:
+        try:
+            if not c.hashes:   # once per process; every fork then shares them
+                from trustlens.engine import _phash
+                c.hashes = {i: _phash(c.items[i].image_path) for i in list(c.order)}
+            fork = c.fork()
+            new, label = make_attack(c.items[r.listing_id], r.attack, random.Random(uuid.uuid4().int),
+                                     get_settings().data_dir / "redteam", list(c.items.values()), variant=r.variant)
+            new.id = f"{new.id}-{uuid.uuid4().hex[:4]}"
+            fork.add(new)
+            fork.screen([new.id])
+            verify_items(fork, fork.borderline([new.id]), workers=1, verbose=False)
+            card = fork.cards[new.id]
+            q.put(("seed", {"item_id": new.id, "attack": r.attack, "verdict": card.verdict.value,
+                            "trust": card.trust, "reasons": card.reasons[:4]}))
+            if card.verdict == Verdict.trusted:
+                q.put(("done", {"escaped": True, "tries": 0, "note": "the fixed attack was not caught"}))
+                return
+
+            def on_attempt(a: dict[str, Any]) -> None:
+                if a.get("image_path"):
+                    ADAPTIVE_IMAGES[a["item_id"]] = a["image_path"]
+                    a = a | {"image_url": f"/redteam/adaptive/images/{a['item_id']}"}
+                q.put(("attempt", {k: v for k, v in a.items() if k != "image_path"}))
+
+            ep = attack_episode(fork, new.id, label, Judge(), max(1, min(r.max_tries, 8)), on_attempt=on_attempt)
+            if ep is None:
+                q.put(("done", {"escaped": False, "tries": 0, "note": "no adaptive goal for this attack"}))
+                return
+            LEADERBOARD.insert(0, {"player": r.player, "attack": f"{r.attack}+adaptive", "variant": r.variant,
+                                   "item_id": new.id, "caught": not ep["escaped"], "at": time.time()})
+            q.put(("done", {"escaped": ep["escaped"], "tries": ep["tries"], "goal": ep["goal"]}))
+        except Exception as e:   # surface the failure in the stream instead of hanging the UI
+            q.put(("error", {"error": repr(e)[:300]}))
+        finally:
+            q.put(None)
+
+    threading.Thread(target=work, daemon=True).start()
+
+    async def gen():
+        while True:
+            try:
+                msg = q.get_nowait()
+            except queue.Empty:
+                await asyncio.sleep(0.2)
+                continue
+            if msg is None:
+                break
+            yield {"event": msg[0], "data": json.dumps(msg[1], default=str)}
+
+    return EventSourceResponse(gen())
+
+
+@app.get("/redteam/adaptive/images/{item_id}")
+def adaptive_image(item_id: str):
+    p = ADAPTIVE_IMAGES.get(item_id)
+    if not p or not Path(p).exists():
+        raise HTTPException(404)
+    return FileResponse(p)
+
+
 @app.get("/redteam/leaderboard")
 def leaderboard() -> dict[str, Any]:
     total = len(LEADERBOARD)
     caught = sum(e["caught"] for e in LEADERBOARD)
     return {"total": total, "caught": caught, "escaped": total - caught, "entries": LEADERBOARD[:50]}
+
+
+# ------------------------------------------------------------------ review triage (human in the loop)
+class TriageStart(BaseModel):
+    limit: int = 10
+
+
+class TriageDecisions(BaseModel):
+    decisions: dict[str, str]          # item_id -> approve | quarantine | skip
+
+
+@app.post("/review/triage")
+def triage_start(t: TriageStart) -> dict[str, Any]:
+    """Triage agent summarises the queue, then the graph PAUSES for the reviewer's decisions."""
+    from trustlens.agents.triage import SESSIONS
+
+    return SESSIONS.start(cat(), max(1, min(t.limit, 50)))
+
+
+@app.post("/review/triage/{thread_id}")
+def triage_decide(thread_id: str, d: TriageDecisions) -> dict[str, Any]:
+    """Resume the paused triage graph with the reviewer's decisions."""
+    from trustlens.agents.triage import SESSIONS
+
+    try:
+        out = SESSIONS.decide(cat(), thread_id, d.decisions)
+    except KeyError:
+        raise HTTPException(404, "no paused triage session with this id")
+    runtime.persist()
+    runtime.refresh_retriever()
+    return out
 
 
 # ------------------------------------------------------------------ reports
@@ -346,4 +464,5 @@ def reports() -> dict[str, Any]:
     d = get_settings().artifacts_dir / "metrics"
     summary = json.loads((d / "summary.json").read_text()) if (d / "summary.json").exists() else {}
     hist = [json.loads(l) for l in (d / "history.jsonl").read_text().splitlines()] if (d / "history.jsonl").exists() else []
-    return {"summary": summary, "history": hist[-30:], "live": cat().stats()}
+    extra = {k: json.loads((d / f"{k}.json").read_text()) for k in ("redteam", "judge") if (d / f"{k}.json").exists()}
+    return {"summary": summary, "history": hist[-30:], "live": cat().stats(), **extra}

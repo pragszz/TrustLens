@@ -1,5 +1,6 @@
 # One image for `api`, `mcp` and pipeline jobs. CPU-only torch keeps it ~1.5 GB instead of ~5 GB.
-# Build arg EXTRAS: "" for mock/CI images, "models,tracking" for the laptops.
+# Build arg EXTRAS: "" for mock/CI images, "models,tracking" for the laptops,
+# "tracking" for profile `api` (every model hosted: no torch, image ~400 MB).
 FROM python:3.11-slim AS base
 ARG EXTRAS="models,tracking"
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
@@ -13,6 +14,7 @@ RUN pip install --upgrade pip && \
     if echo "$EXTRAS" | grep -q models; then \
       pip install --index-url https://download.pytorch.org/whl/cpu torch && \
       pip install -e ".[${EXTRAS}]"; \
+    elif [ -n "$EXTRAS" ]; then pip install -e ".[${EXTRAS}]"; \
     else pip install -e "."; fi
 COPY dvc.yaml ./
 RUN useradd -m tl && mkdir -p /app/data /app/artifacts /models && chown -R tl /app /models

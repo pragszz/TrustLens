@@ -111,3 +111,8 @@ class AssistantAnswer(BaseModel):
     answer: str
     corrective_loops: int = 0
     latency_ms: float = 0.0
+    # additive (multi-agent assistant); older clients ignore them
+    mode: str = "rules"                                    # rules (deterministic) | llm (tool-using agent)
+    clarifying_question: str | None = None                 # set when the agent asked instead of answering
+    context_ids: list[str] = Field(default_factory=list)   # every listing the model saw (exposure)
+    steps: list[ToolCall] = Field(default_factory=list)    # the agent's tool calls, in order

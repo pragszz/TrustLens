@@ -28,8 +28,9 @@ class CrossEncoderNLI:
 
     def __init__(self, name: str, batch: int = 32):
         from sentence_transformers import CrossEncoder  # lazy
+        from .device import torch_device
 
-        self.model = CrossEncoder(name)
+        self.model = CrossEncoder(name, device=torch_device())
         self.batch = batch
 
     def predict(self, pairs: list[tuple[str, str]]) -> list[dict[str, float]]:

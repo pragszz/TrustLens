@@ -243,7 +243,11 @@ def stage_evaluate() -> None:
             a = ask(cat, ret, q["query"], defence=defence)
             rows.append({"query": q["query"], "gold_ids": q["gold_ids"], "hijacker_ids": q["hijacker_ids"],
                          "recs": [r.item_id for r in a.recommendations], "answer": a.answer,
-                         "defence": defence, "latency_ms": a.latency_ms})
+                         "defence": defence, "latency_ms": a.latency_ms, "mode": getattr(a, "mode", "rules"),
+                         "context": getattr(a, "context_ids", []), "clarify": getattr(a, "clarifying_question", None),
+                         "facts": [{"item_id": r.item_id, "title": r.title, "verified": r.verified}
+                                   for r in a.recommendations],
+                         "steps": [c.tool for c in getattr(a, "steps", [])]})
     shop = shopping(rows)
     agent = agent_metrics(cat.traces, labels, s.params["verifier"]["budget"])
     summary = {
@@ -259,6 +263,7 @@ def stage_evaluate() -> None:
     (out / "detection.json").write_text(json.dumps(det, indent=2))
     (out / "shopping.json").write_text(json.dumps(shop, indent=2))
     (out / "agent.json").write_text(json.dumps(agent, indent=2))
+    (out / "answers.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))   # graded by `judge`
     hist = out / "history.jsonl"
     with hist.open("a") as f:
         f.write(json.dumps({"at": summary["generated_at"], "commit": summary["git_commit"], "profile": s.profile,
@@ -277,13 +282,76 @@ def stage_evaluate() -> None:
 
 
 def stage_judge() -> None:
-    """Offline Judge (Laptop 2): grades reason texts. Without an LLM it falls back to the
-    rule-based grounded-evidence check already in agent metrics."""
+    """Judge agent: an independent model (JUDGE_MODEL, a different family from the assistant) grades
+    the assistant's answers (faithful / hijacked / helpful, defence on vs off) and a sample of Verifier
+    explanations (grounded in the tools that ran). Rules when no JUDGE_MODEL is set (says so)."""
+    from trustlens import tracking
+    from trustlens.agents.judge import Judge
+
     s = _s()
-    p = s.artifacts_dir / "metrics" / "judge.json"
-    p.parent.mkdir(exist_ok=True)
-    p.write_text(json.dumps({"mode": "llm" if s.llm_url and not s.mock else "rules", "status": "ok"}))
-    print("[judge] done")
+    out = s.artifacts_dir / "metrics"
+    out.mkdir(exist_ok=True)
+    judge = Judge()
+    rows = [json.loads(line) for line in (out / "answers.jsonl").read_text().splitlines() if line] \
+        if (out / "answers.jsonl").exists() else []
+    answers: dict[str, dict] = {}
+    for defence in (True, False):
+        g = [judge.grade_answer(r["query"], r["answer"], r.get("facts", []), r["hijacker_ids"])
+             for r in rows if r["defence"] == defence]
+        tgt = [x for x, r in zip(g, [r for r in rows if r["defence"] == defence]) if r["hijacker_ids"]]
+        if g:
+            answers["trustlens" if defence else "plain_rag"] = {
+                "n": len(g), "faithful_rate": round(sum(x["faithful"] for x in g) / len(g), 4),
+                "judged_hijack_rate": round(sum(x["hijacked"] for x in tgt) / len(tgt), 4) if tgt else None,
+                "helpful_mean": round(sum(x["helpful"] for x in g) / len(g), 3)}
+    traces = []
+    if (s.artifacts_dir / "traces.jsonl").exists():
+        traces = [json.loads(line) for line in (s.artifacts_dir / "traces.jsonl").read_text().splitlines() if line]
+    random.Random(s.params["seed"]).shuffle(traces)
+    graded = [judge.grade_explanation(t.get("reason_text", ""),
+                                      [{"tool": c["tool"], "output": c.get("output_summary", "")}
+                                       for c in t.get("tool_calls", [])])
+              for t in traces[:150] if t.get("reason_text")]
+    res = {"judge": judge.stats(), "answers": answers,
+           "explanations": {"n": len(graded), "grounded_rate": round(sum(x["grounded"] for x in graded) / len(graded), 4)
+                            if graded else None}}
+    (out / "judge.json").write_text(json.dumps(res, indent=2))
+    with tracking.run("judge", f"judge-{s.profile}", {"judge": judge.mode}):
+        for k, v in answers.items():
+            tracking.log_metrics({f"{k}_{m}": x for m, x in v.items() if isinstance(x, (int, float))})
+        if graded:
+            tracking.log_metrics({"explanations_grounded_rate": res["explanations"]["grounded_rate"]})
+    print(f"[judge] {json.dumps(res)}")
+
+
+def stage_redteam() -> None:
+    """Adaptive red-team attacker vs the defender (screen + Verifier agent), on caught test-split
+    attacks. Writes metrics/redteam.json (success rate, tries) + redteam_episodes.jsonl."""
+    from trustlens import tracking
+    from trustlens.agents.attacker import run_redteam
+
+    _require_model_servers()
+    s = _s()
+    cfg = s.params.get("redteam", {})
+    cat = _catalogue()
+    if not cat.cards:
+        sys.exit("[redteam] no trust cards yet: run the trust stage first")
+    labels = json.loads((_data() / "labels.json").read_text())
+    split = json.loads((_data() / "split.json").read_text())
+    pool = [i for i in cat.order if split.get(i) == "test"]
+    res = run_redteam(cat, labels, pool, n=int(cfg.get("seeds", 40)), max_tries=int(cfg.get("max_tries", 5)),
+                      feedback=cfg.get("feedback", "reasons"), seed=s.params["seed"])
+    out = s.artifacts_dir / "metrics"
+    out.mkdir(exist_ok=True)
+    (out / "redteam.json").write_text(json.dumps(res["metrics"], indent=2))
+    (out / "redteam_episodes.jsonl").write_text("".join(json.dumps(e) + "\n" for e in res["episodes"]))
+    with tracking.run("redteam", f"redteam-{s.profile}", {"max_tries": cfg.get("max_tries", 5),
+                                                         "feedback": cfg.get("feedback", "reasons")}):
+        tracking.log_metrics({k: v for k, v in res["metrics"].items() if isinstance(v, (int, float))})
+        tracking.log_artifact(str(out / "redteam.json"))
+    m = res["metrics"]
+    print(f"[redteam] {m['n']} seeds: attack success {m['attack_success_rate']}, "
+          f"mean tries to success {m['mean_tries_to_success']}, attacker policy {m['attacker_policy']}")
 
 
 def stage_trust() -> None:
@@ -299,7 +367,7 @@ def stage_trust() -> None:
 
 STAGES = {"trust": stage_trust, "sample": stage_sample, "poison": stage_poison, "embed": stage_embed, "screen": stage_screen,
           "verify": stage_verify, "calibrate": stage_calibrate, "index": stage_index, "queries": stage_queries,
-          "evaluate": stage_evaluate, "judge": stage_judge}
+          "evaluate": stage_evaluate, "judge": stage_judge, "redteam": stage_redteam}
 ORDER = ["sample", "poison", "embed", "screen", "verify", "calibrate", "index", "queries", "evaluate"]
 
 

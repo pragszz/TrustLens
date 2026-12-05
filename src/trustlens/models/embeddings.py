@@ -61,7 +61,9 @@ class MarqoEmbedder:
         self.torch = torch
         self.model, _, self.preprocess = open_clip.create_model_and_transforms(name)
         self.tokenizer = open_clip.get_tokenizer(name)
-        self.device = "cuda" if torch.cuda.is_available() else "cpu"
+        from .device import torch_device
+
+        self.device = torch_device()   # cuda | mps (Apple GPU) | cpu
         self.model = self.model.to(self.device).eval()
         self.batch = batch
         self.dim = self.model.text_projection.shape[1] if hasattr(self.model, "text_projection") else 768

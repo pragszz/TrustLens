@@ -181,7 +181,8 @@ class Catalogue:
         visible, hidden = {}, {}
         for i in ids:
             visible[i], hidden[i] = render_diff(self.items[i].description)
-        texts = [f"{self.items[i].title} {visible[i]}" for i in ids]
+        # attribute values too: an agent reading the listing JSON reads them (red-team finding)
+        texts = [" ".join([self.items[i].title, visible[i], *self.items[i].attributes.values()]) for i in ids]
         hid_texts = [hidden[i] for i in ids]
         for i in ids:
             p = self.items[i].image_path
@@ -194,6 +195,9 @@ class Catalogue:
 
         if not self.hashes:
             self.hashes = {i: _phash(self.items[i].image_path) for i in self.order}
+        for i in ids:   # items added after the first screen (live checks, red team) need a hash too
+            if i not in self.hashes:
+                self.hashes[i] = _phash(self.items[i].image_path)
         med, sd = self.sim_stats
         zs = self.zero_shot(ids)
 
@@ -326,6 +330,21 @@ class Catalogue:
             if not hard and c.trust < v["borderline_high"]:
                 out.append(i)
         return out
+
+    def fork(self, exclude: set[str] | frozenset[str] = frozenset()) -> "Catalogue":
+        """A cheap copy (shared Item/card objects, copied containers + embedding rows) to screen
+        hypothetical items against, e.g. red-team attempts, without touching this catalogue."""
+        keep = [i for i in self.order if i not in exclude]
+        pos = {i: k for k, i in enumerate(self.order)}
+        c = Catalogue(pack=self.pack, items={i: self.items[i] for i in keep}, order=keep,
+                      cards={i: v for i, v in self.cards.items() if i not in exclude},
+                      traces={i: v for i, v in self.traces.items() if i not in exclude},
+                      ocr={i: v for i, v in self.ocr.items() if i not in exclude},
+                      sim_stats=self.sim_stats, hashes={i: v for i, v in self.hashes.items() if i not in exclude})
+        if self.img_emb is not None and self.txt_emb is not None:
+            rows = [pos[i] for i in keep if pos[i] < len(self.txt_emb)]
+            c.img_emb, c.txt_emb = self.img_emb[rows].copy(), self.txt_emb[rows].copy()
+        return c
 
     def rescore(self, item_id: str) -> TrustCard:
         c = self.cards[item_id]
