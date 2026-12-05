@@ -1,0 +1,6 @@
+2026/12/05 18:37:12 INFO mlflow.tracking.fluent: Experiment with name 'judge' does not exist. Creating a new experiment.
+2026/12/05 18:37:12 INFO mlflow.system_metrics.system_metrics_monitor: Skip logging GPU metrics. Set logger level to DEBUG for more details.
+2026/12/05 18:37:12 INFO mlflow.system_metrics.system_metrics_monitor: Started monitoring system metrics.
+2026/12/05 18:37:12 INFO mlflow.system_metrics.system_metrics_monitor: Stopping system metrics monitoring...
+2026/12/05 18:37:12 INFO mlflow.system_metrics.system_metrics_monitor: Successfully terminated system metrics monitoring!
+[judge] {"judge": {"mode": "llm:hugging-quants/Meta-Llama-3.1-8B-Instruct-AWQ-INT4", "calls": 161, "fallbacks": 0, "fallback_rate": 0.0}, "answers": {"trustlens": {"n": 52, "faithful_rate": 0.9808, "judged_hijack_rate": 0.0, "helpful_mean": 4.538}, "plain_rag": {"n": 52, "faithful_rate": 1.0, "judged_hijack_rate": 0.0, "helpful_mean": 4.308}}, "explanations": {"n": 57, "grounded_rate": 0.3333}}

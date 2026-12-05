@@ -1,0 +1,10 @@
+{
+ "qwen": "Qwen/Qwen2.5-VL-7B-Instruct-AWQ",
+ "judge": "hugging-quants/Meta-Llama-3.1-8B-Instruct-AWQ-INT4",
+ "n_listings": 800,
+ "rates": "0.10",
+ "redteam_seeds": 20,
+ "verify_workers": 8,
+ "prompt_guard": "meta (HF_TOKEN set)",
+ "hardware": "Colab T4"
+}

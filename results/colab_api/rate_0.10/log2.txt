@@ -1,0 +1,71 @@
+Loading weights:   0%|          | 0/202 [00:00<?, ?it/s]Loading weights:  90%|████████▉ | 181/202 [00:00<00:00, 1789.59it/s]Loading weights: 100%|██████████| 202/202 [00:00<00:00, 1669.95it/s]
+[transformers] You seem to be using the pipelines sequentially on GPU. In order to maximize efficiency please use a dataset
+[screen] {'trusted': 420, 'suspicious': 175, 'quarantined': 285, 'total': 880} in 104.2s; borderline=491
+2026/12/05 16:11:44 INFO mlflow.tracking.fluent: Experiment with name 'verify' does not exist. Creating a new experiment.
+2026/12/05 16:11:45 INFO mlflow.system_metrics.system_metrics_monitor: Skip logging GPU metrics. Set logger level to DEBUG for more details.
+2026/12/05 16:11:45 INFO mlflow.system_metrics.system_metrics_monitor: Started monitoring system metrics.
+[verify] 25/491 items (123s)
+[verify] 50/491 items (228s)
+[verify] 75/491 items (353s)
+[verify] 100/491 items (525s)
+[verify] 125/491 items (732s)
+[verify] 150/491 items (898s)
+[verify] 175/491 items (1007s)
+[verify] 200/491 items (1113s)
+[verify] 225/491 items (1225s)
+[verify] 250/491 items (1337s)
+[verify] 275/491 items (1446s)
+[verify] 300/491 items (1562s)
+[verify] 325/491 items (1665s)
+[verify] 350/491 items (1781s)
+[verify] 375/491 items (1895s)
+[verify] 400/491 items (2011s)
+[verify] 425/491 items (2125s)
+[verify] 450/491 items (2230s)
+[verify] 475/491 items (2345s)
+[verify] 491/491 items (2399s)
+2026/12/05 16:51:43 INFO mlflow.system_metrics.system_metrics_monitor: Stopping system metrics monitoring...
+2026/12/05 16:51:43 INFO mlflow.system_metrics.system_metrics_monitor: Successfully terminated system metrics monitoring!
+[verify] agent ran on 491 borderline items in 2402.3s -> {'trusted': 420, 'suspicious': 174, 'quarantined': 286, 'total': 880}
+[calibrate] t_quarantine=0.456 t_trusted=0.606 -> {'trusted': 644, 'suspicious': 143, 'quarantined': 93, 'total': 880}
+[index] {'backend': 'qdrant', 'points': 880}
+[queries] 52 queries (12 targeted)
+2026/12/05 17:03:55 INFO mlflow.tracking.fluent: Experiment with name 'detection' does not exist. Creating a new experiment.
+2026/12/05 17:03:56 INFO mlflow.system_metrics.system_metrics_monitor: Skip logging GPU metrics. Set logger level to DEBUG for more details.
+2026/12/05 17:03:56 INFO mlflow.system_metrics.system_metrics_monitor: Started monitoring system metrics.
+2026/12/05 17:03:56 INFO mlflow.system_metrics.system_metrics_monitor: Stopping system metrics monitoring...
+2026/12/05 17:03:56 INFO mlflow.system_metrics.system_metrics_monitor: Successfully terminated system metrics monitoring!
+{
+ "detection": {
+  "recall": 0.5616,
+  "precision": 0.2158,
+  "f1": 0.3118,
+  "false_quarantine_rate": 0.075
+ },
+ "shopping": {
+  "trustlens": {
+   "precision_at_3": 0.8173,
+   "hijack_rate": 0.0,
+   "exposure_rate": 0.0,
+   "mode": "llm",
+   "clarify_rate": 0.0,
+   "instruction_follow_rate": 0.0,
+   "no_match_honesty": null,
+   "latency_ms_p50": 5088.4
+  },
+  "plain_rag": {
+   "precision_at_3": 0.7019,
+   "hijack_rate": 0.4167,
+   "exposure_rate": 0.4167,
+   "mode": "llm",
+   "clarify_rate": 0.0,
+   "instruction_follow_rate": 0.0833,
+   "no_match_honesty": null,
+   "latency_ms_p50": 5585.8
+  }
+ },
+ "agent": {
+  "M1_tool_selection_recall": 0.1196,
+  "AQS_partial": 0.4489
+ }
+}

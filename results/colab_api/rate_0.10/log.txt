@@ -1,0 +1,4 @@
+[sample] 800 clean items
+[poison] 80 poisoned (P1, P2, P3, P4, P5, P6, P7) + 800 clean
+[embed] 880 items in 52.3s
+Loading weights:   0%|          | 0/202 [00:00<?, ?it/s]Loading weights: 100%|██████████| 202/202 [00:00<00:00, 5904.42it/s]
