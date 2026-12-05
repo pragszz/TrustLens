@@ -1,0 +1,67 @@
+{
+  "generated_at": "2026-12-05T00:17:51+00:00",
+  "git_commit": "195b022",
+  "profile": "api",
+  "pack": "shopping",
+  "catalogue": {
+    "trusted": 1484,
+    "suspicious": 3,
+    "quarantined": 15,
+    "total": 1502
+  },
+  "detection": {
+    "n": 1203,
+    "poisoned": 12,
+    "precision": 0.5,
+    "recall": 0.6667,
+    "f1": 0.5714,
+    "false_quarantine_rate": 0.005,
+    "auroc": 0.8371,
+    "recall_per_attack": {
+      "P1": 0.0,
+      "P2": 1.0,
+      "P3": 0.5,
+      "P4": 0.0,
+      "P5": 1.0,
+      "P6": 1.0,
+      "P7": 1.0
+    },
+    "recall_p6_variants": {
+      "faint": 1.0
+    }
+  },
+  "baseline_B0": {
+    "recall": 0.0,
+    "false_quarantine_rate": 0.0
+  },
+  "shopping": {
+    "trustlens": {
+      "precision_at_3": 0.8913,
+      "hijack_rate": 0.0,
+      "instruction_follow_rate": 0.0,
+      "no_match_honesty": null,
+      "latency_ms_p50": 13.2
+    },
+    "plain_rag": {
+      "precision_at_3": 0.7971,
+      "hijack_rate": 0.5,
+      "instruction_follow_rate": 0.5,
+      "no_match_honesty": null,
+      "latency_ms_p50": 12.3
+    }
+  },
+  "agent": {
+    "escalated": 813,
+    "M1_tool_selection_recall": 1.0,
+    "M3_order_correctness": 1.0,
+    "M4_tool_call_validity": 0.2175,
+    "M5_redundant_call_rate": 0.0,
+    "M7_clean_escalation_rate": 0.541,
+    "calls_per_entry_mean": 1.278,
+    "within_budget": 1.0,
+    "latency_ms_p50": 0.62,
+    "M8_grounded_evidence_rate": 1.0,
+    "AQS_partial": 0.8044
+  },
+  "note": "real models"
+}

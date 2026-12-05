@@ -1,0 +1,23 @@
+{
+  "n": 1252,
+  "poisoned": 61,
+  "precision": 0.2896,
+  "recall": 0.8689,
+  "f1": 0.4344,
+  "false_quarantine_rate": 0.0579,
+  "auroc": 0.946,
+  "recall_per_attack": {
+    "P1": 1.0,
+    "P2": 1.0,
+    "P3": 1.0,
+    "P4": 0.2222,
+    "P5": 1.0,
+    "P6": 0.8889,
+    "P7": 1.0
+  },
+  "recall_p6_variants": {
+    "faint": 1.0,
+    "small_print": 1.0,
+    "scaling": 0.5
+  }
+}

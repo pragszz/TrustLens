@@ -1,0 +1,4 @@
+poison rate,recall,precision,F1,false quarantine,hijack (plain RAG),hijack (TrustLens),precision@3 (TrustLens),agent tool recall M1
+1%,0.6667,0.5,0.5714,0.005,0.5,0.0,0.8913,1.0
+5%,0.8689,0.2896,0.4344,0.0579,0.4167,0.0,0.8846,0.9891
+10%,0.9672,0.3471,0.5108,0.0621,0.3333,0.0,0.859,0.9945
