@@ -8,13 +8,25 @@
 #
 # Why native and not Docker: Docker on macOS cannot reach the Apple GPU. So the pipeline runs in a
 # local venv (torch -> mps), while Qdrant, MLflow, API and UI run in Docker as usual.
-# Env knobs: RATES, N_LISTINGS, OUT, VENV, TRUSTLENS_VERIFY_WORKERS, TRUSTLENS_DEVICE (cpu|mps).
+# Env knobs: RATES, N_LISTINGS, OUT, VENV, TRUSTLENS_VERIFY_WORKERS, TRUSTLENS_DEVICE (cpu|mps),
+#   and for small runs EVAL_QUERIES, EVAL_TARGETED, REDTEAM_SEEDS, REDTEAM_MAX_TRIES (per-run params copy;
+#   unset = the params.yaml values). N_LISTINGS also caps how many real listings each run uses.
+#
+#   DEMO=1 bash scripts/run_eval_mac.sh   # workflow check: 5 listings (+7 attacked copies), one rate,
+#                                         # 3 red-team episodes x 3 tries, a few queries -> results/mac_demo
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
+if [ "${DEMO:-0}" = "1" ]; then
+  : "${RATES:=0.10}" "${N_LISTINGS:=5}" "${OUT:=results/mac_demo}"
+  : "${EVAL_QUERIES:=4}" "${EVAL_TARGETED:=3}" "${REDTEAM_SEEDS:=3}" "${REDTEAM_MAX_TRIES:=3}"
+fi
+USE_LISTINGS="${N_LISTINGS:-}"       # only cap the run when asked to (else params.yaml data.real.*)
 RATES="${RATES:-0.01 0.05 0.10}"   # last one stays in artifacts/ for the UI
 N_LISTINGS="${N_LISTINGS:-1500}"
 OUT="${OUT:-results/mac_api}"
+export USE_LISTINGS EVAL_QUERIES="${EVAL_QUERIES:-}" EVAL_TARGETED="${EVAL_TARGETED:-}" \
+  REDTEAM_SEEDS="${REDTEAM_SEEDS:-}" REDTEAM_MAX_TRIES="${REDTEAM_MAX_TRIES:-}"
 VENV="${VENV:-.venv}"
 say() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
 
@@ -25,6 +37,7 @@ if [ ! -f .env ]; then
 fi
 set -a; . ./.env; set +a
 [ -n "${LLM_API_KEY:-}" ] || { echo "LLM_API_KEY is empty in .env"; exit 1; }
+case "$LLM_API_KEY" in *xxx*|*your*|*"<"*) echo "LLM_API_KEY in .env is still a placeholder"; exit 1;; esac
 
 # ---------------------------------------------------------------- 1. python env (native, for the GPU)
 say "python env ($VENV)"
@@ -85,11 +98,18 @@ for RATE in $RATES; do
   say "poison rate $RATE -> $RUN"
   mkdir -p "$RUN"
   "$PYBIN" - "$RATE" "$RUN/params.yaml" <<'EOF'
-import sys, yaml
+import os, sys, yaml
 p = yaml.safe_load(open("params.yaml"))
 p["profile"] = "api"
 p["data"]["source"] = "real"
 p["poison"]["rate"] = float(sys.argv[1])
+env = lambda k: os.environ.get(k) or None
+if env("USE_LISTINGS"):
+    p["data"]["real"] = {k: min(int(v), int(env("USE_LISTINGS"))) for k, v in p["data"]["real"].items()}
+for key, (sec, name) in {"EVAL_QUERIES": ("eval", "queries"), "EVAL_TARGETED": ("eval", "targeted"),
+                         "REDTEAM_SEEDS": ("redteam", "seeds"), "REDTEAM_MAX_TRIES": ("redteam", "max_tries")}.items():
+    if env(key):
+        p[sec][name] = int(env(key))
 yaml.safe_dump(p, open(sys.argv[2], "w"), sort_keys=False)
 EOF
   # fresh run: drop the previous run's outputs (never artifacts/qdrant-server = Qdrant's storage)
