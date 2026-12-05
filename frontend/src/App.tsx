@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
-import { NavLink, Route, Routes } from "react-router-dom";
-import { get } from "./lib/api";
+import { NavLink, Route, Routes, useLocation } from "react-router-dom";
+import { useEffect } from "react";
+import OverviewPage from "./pages/Overview";
 import CheckPage from "./pages/Check";
 import CataloguePage from "./pages/Catalogue";
 import ReviewPage from "./pages/Review";
@@ -8,63 +8,68 @@ import AssistantPage from "./pages/Assistant";
 import RedTeamPage from "./pages/RedTeam";
 import ReportsPage from "./pages/Reports";
 import IntegratePage from "./pages/Integrate";
+import { useDomain } from "./lib/domain";
+import { Wordmark } from "./components/ui";
 
 const NAV = [
-  ["/", "01", "Check a listing"],
-  ["/assistant", "02", "Shop assistant"],
-  ["/redteam", "03", "Red-team studio"],
-  ["/catalogue", "04", "Catalogue scan"],
-  ["/review", "05", "Review queue"],
-  ["/reports", "06", "Reports"],
-  ["/integrate", "07", "Integrate"],
+  ["/", "Overview"],
+  ["/inspect", "Inspect"],
+  ["/assistant", "Assistant"],
+  ["/redteam", "Red team"],
+  ["/catalogue", "Catalogue"],
+  ["/review", "Review"],
+  ["/reports", "Reports"],
+  ["/integrate", "Integrate"],
 ] as const;
 
-export default function App() {
-  const [cfg, setCfg] = useState<{ profile: string; pack: string } | null>(null);
-  const [stats, setStats] = useState<Record<string, number> | null>(null);
-  useEffect(() => {
-    get<{ profile: string; pack: string }>("/config").then(setCfg).catch(() => setCfg(null));
-    const tick = () => get<Record<string, number>>("/stats").then(setStats).catch(() => {});
-    tick();
-    const t = setInterval(tick, 5000);
-    return () => clearInterval(t);
-  }, []);
-
+function Announcement() {
+  const { stats, noun, nouns } = useDomain();
+  const msgs = [
+    `Every ${noun} checked before an AI reads it`,
+    ...(stats ? [`${stats.total} ${nouns} screened`, `${stats.quarantined} caught`, `${stats.suspicious} in review`] : []),
+  ];
+  const run = msgs.map((m, i) => <span key={i} className="px-10">{m}<span className="ml-20 opacity-40">✦</span></span>);
   return (
-    <div className="min-h-full md:grid md:grid-cols-[250px_1fr]">
-      <aside className="md:sticky md:top-0 md:h-screen border-b md:border-b-0 md:border-r border-rule bg-paper-2/60 backdrop-blur px-5 py-6 flex md:flex-col gap-6 overflow-x-auto">
-        <div className="shrink-0">
-          <div className="flex items-center gap-2">
-            <img src="/favicon.svg" className="h-8 w-8" alt="" />
-            <div className="display text-2xl leading-none">Trust<span className="italic text-signal">Lens</span></div>
-          </div>
-          <p className="mt-2 text-xs text-ink-2 max-w-[200px] hidden md:block">Evidence before answers. Every listing is checked before an AI is allowed to use it.</p>
+    <div className="h-8 overflow-hidden bg-ink text-paper">
+      <div className="marquee h-8 items-center text-[10.5px] font-medium uppercase tracking-[0.16em] whitespace-nowrap">{run}{run}{run}</div>
+    </div>
+  );
+}
+
+function Header() {
+  const { stats } = useDomain();
+  return (
+    <header className="sticky top-0 z-40 border-b border-rule bg-paper/95 backdrop-blur-sm">
+      <div className="mx-auto grid h-14 max-w-[1440px] grid-cols-[1fr_auto] items-center px-4 md:grid-cols-[1fr_auto_1fr] md:px-8">
+        <span className="hidden md:block" />
+        <NavLink to="/" className="justify-self-start md:justify-self-center" aria-label="Caught in 4K, home"><Wordmark /></NavLink>
+        <div className="flex justify-end">
+          <NavLink to="/review" className="link">Review ({stats?.suspicious ?? 0})</NavLink>
         </div>
-        <nav className="flex md:flex-col gap-1 shrink-0">
-          {NAV.map(([to, n, label]) => (
-            <NavLink key={to} to={to} end={to === "/"}
-              className={({ isActive }) => `group flex items-center gap-3 rounded-lg px-3 py-2 text-sm whitespace-nowrap transition ${isActive ? "bg-ink text-paper" : "hover:bg-ink/5"}`}>
-              <span className="mono text-[10px] opacity-60">{n}</span>{label}
-            </NavLink>
-          ))}
-        </nav>
-        <div className="mt-auto hidden md:block space-y-3">
-          {stats && (
-            <div className="panel p-3">
-              <div className="eyebrow mb-2">Live catalogue</div>
-              <div className="grid grid-cols-3 gap-1 text-center">
-                <div><div className="display text-xl text-verified">{stats.trusted}</div><div className="mono text-[9px] text-ink-3">VERIFIED</div></div>
-                <div><div className="display text-xl text-caution">{stats.suspicious}</div><div className="mono text-[9px] text-ink-3">REVIEW</div></div>
-                <div><div className="display text-xl text-quarantine">{stats.quarantined}</div><div className="mono text-[9px] text-ink-3">BLOCKED</div></div>
-              </div>
-            </div>
-          )}
-          {cfg && <div className="mono text-[10px] text-ink-3">pack: {cfg.pack} · profile: {cfg.profile}</div>}
-        </div>
-      </aside>
-      <main className="px-5 md:px-10 py-8 max-w-[1250px]">
+      </div>
+      <nav className="mx-auto flex h-10 max-w-[1440px] items-center gap-7 overflow-x-auto px-4 md:justify-center md:gap-10 md:px-8">
+        {NAV.map(([to, label]) => (
+          <NavLink key={to} to={to} end={to === "/"}
+            className={({ isActive }) => `group shrink-0 text-[11px] font-medium uppercase tracking-[0.14em] ${isActive ? "text-ink" : "text-ink-2 hover:text-ink"}`}>
+            {({ isActive }) => <span className={`underline-grow pb-1 ${isActive ? "on" : ""}`}>{label}</span>}
+          </NavLink>
+        ))}
+      </nav>
+    </header>
+  );
+}
+
+export default function App() {
+  const { pathname } = useLocation();
+  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
+  return (
+    <div className="flex min-h-screen flex-col lg:h-dvh lg:min-h-0 lg:overflow-hidden">
+      <Announcement />
+      <Header />
+      <main className="mx-auto w-full min-w-0 max-w-[1440px] flex-1 px-4 py-8 md:px-8 lg:min-h-0 lg:overflow-hidden lg:py-6">
         <Routes>
-          <Route path="/" element={<CheckPage />} />
+          <Route path="/" element={<OverviewPage />} />
+          <Route path="/inspect" element={<CheckPage />} />
           <Route path="/assistant" element={<AssistantPage />} />
           <Route path="/redteam" element={<RedTeamPage />} />
           <Route path="/catalogue" element={<CataloguePage />} />
