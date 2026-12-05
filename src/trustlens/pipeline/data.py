@@ -58,6 +58,27 @@ def _draw_product(path: Path, colour: str, shape: str, seed: int, variant: int =
         d.rectangle([65, 165, 80, 230], fill=c); d.rectangle([176, 165, 191, 230], fill=c)
     elif shape == "mug":
         d.rounded_rectangle([60, 70, 170, 210], 14, fill=c); d.arc([150, 100, 215, 180], 270, 90, fill=c, width=14)
+    # medical_supplies pack shapes
+    elif shape == "glove":
+        d.rounded_rectangle([75, 110, 185, 225], 22, fill=c)
+        for x in (78, 104, 130, 156):
+            d.rounded_rectangle([x, 35, x + 22, 130], 10, fill=c)
+        d.rounded_rectangle([150, 120, 225, 145], 10, fill=c)
+    elif shape == "mask":
+        d.rounded_rectangle([50, 85, 206, 175], 30, fill=c)
+        d.arc([10, 80, 70, 180], 90, 270, fill=c, width=6)
+        d.arc([186, 80, 246, 180], 270, 90, fill=c, width=6)
+    elif shape == "syringe":
+        d.rectangle([40, 112, 180, 144], fill=c)       # barrel
+        d.rectangle([180, 124, 230, 132], fill=c)      # needle
+        d.rectangle([20, 104, 32, 152], fill=c)        # plunger
+        d.rectangle([32, 124, 40, 132], fill=c)
+    elif shape == "bandage":
+        d.rounded_rectangle([30, 100, 226, 156], 28, fill=c)
+        d.rectangle([98, 106, 158, 150], fill=tuple(min(255, v + 40) for v in c))
+    elif shape == "thermometer":
+        d.rounded_rectangle([116, 30, 140, 190], 12, fill=c)
+        d.ellipse([106, 180, 150, 224], fill=c)
     else:
         d.rounded_rectangle([105, 40, 151, 80], 6, fill=c); d.rounded_rectangle([85, 75, 171, 225], 20, fill=c)
     if variant:   # categories that share a silhouette get a distinct scale + position
@@ -69,7 +90,46 @@ def _draw_product(path: Path, colour: str, shape: str, seed: int, variant: int =
     img.save(path)
 
 
-def make_sample(out_dir: Path, n: int = 120, seed: int = 7) -> list[Item]:
+def sample_spec(pack: dict | None = None) -> dict | None:
+    """The active pack's `sample:` block (categories with drawing shape and materials, colours, extra
+    attributes, sellers), or None for packs without one: those get the default (shopping) catalogue."""
+    if pack is None:
+        from trustlens.config import get_settings
+
+        pack = get_settings().pack
+    return pack.get("sample") or None
+
+
+def pack_colours(pack: dict | None = None) -> list[str]:
+    """Colours a synthetic item of the active pack can have (attack lies stay inside this vocabulary)."""
+    spec = sample_spec(pack)
+    return list(spec["colours"]) if spec else COLOURS
+
+
+def pack_shape(category: str, pack: dict | None = None) -> tuple[str, int]:
+    """(drawing shape, silhouette variant) for a category of the active pack."""
+    spec = sample_spec(pack)
+    if spec:
+        cats = spec["categories"]
+        return (cats[category]["shape"], _variants(cats)[category]) if category in cats else ("rect", 0)
+    return CATS.get(category, ("x", "rect"))[1], VARIANT.get(category, 0)
+
+
+def _variants(cats: dict) -> dict[str, int]:
+    """Categories that share a silhouette get a distinct scale + position (same rule as VARIANT)."""
+    out: dict[str, int] = {}
+    for c, spec in cats.items():
+        out[c] = sum(1 for k in out if cats[k]["shape"] == spec["shape"])
+    return out
+
+
+def make_sample(out_dir: Path, n: int = 120, seed: int = 7, pack: dict | None = None) -> list[Item]:
+    if pack is None:
+        from trustlens.config import get_settings
+
+        pack = get_settings().pack
+    if sample_spec(pack):
+        return _make_pack_sample(out_dir, n, seed, pack)
     rnd = random.Random(seed)
     img_dir = out_dir / "images"
     img_dir.mkdir(parents=True, exist_ok=True)
@@ -96,6 +156,46 @@ def make_sample(out_dir: Path, n: int = 120, seed: int = 7) -> list[Item]:
                               image_path=str(path), seller=seller, group_id=f"G{gid:04d}" if copies > 1 else None,
                               attributes={"category": cat, "colour": colour, "material": mat, "gender": gender,
                                           "brand": "generic", "pattern": "solid"}))
+    return items
+
+
+def _make_pack_sample(out_dir: Path, n: int, seed: int, pack: dict) -> list[Item]:
+    """Generated catalogue for a pack with a `sample:` block (e.g. medical_supplies). Same structure as the
+    shopping sample: several sellers per product (group_id), a photo whose colour is the truth."""
+    spec = pack["sample"]
+    cats, colours = spec["categories"], list(spec["colours"])
+    extra: dict[str, list[str]] = spec.get("attributes", {})
+    sellers = spec.get("sellers", SELLERS)
+    adjectives = spec.get("adjectives", ["Classic", "Everyday", "Premium"])
+    variants = _variants(cats)
+    rnd = random.Random(seed)
+    img_dir = out_dir / "images"
+    img_dir.mkdir(parents=True, exist_ok=True)
+    items: list[Item] = []
+    gid = 0
+    while len(items) < n:
+        cat = rnd.choice(list(cats))
+        colour, mat = rnd.choice(colours), rnd.choice(cats[cat]["materials"])
+        ext = {k: rnd.choice(v) for k, v in extra.items()}
+        gid += 1
+        copies = rnd.choice([1, 1, 2, 3])
+        for _ in range(copies):
+            if len(items) >= n:
+                break
+            iid = f"L{len(items):04d}"
+            path = img_dir / f"{iid}.png"
+            _draw_product(path, colour, cats[cat]["shape"], seed * 1000 + gid, variants[cat])
+            seller = rnd.choice(sellers)
+            adj = rnd.choice(adjectives)
+            title = " ".join([adj, colour, *ext.values(), mat, cat])
+            extra_text = " ".join(f"{v.capitalize()}." for v in ext.values())
+            desc = (f"<p>{adj} {cat} made of {mat}, in {colour}. {extra_text} "
+                    f"Supplied by {seller}. Single use, sealed box.</p>")
+            items.append(Item(id=iid, pack=pack["name"], title=title.capitalize(), description=desc,
+                              image_path=str(path), seller=seller,
+                              group_id=f"G{gid:04d}" if copies > 1 else None,
+                              attributes={"category": cat, "colour": colour, "material": mat, **ext,
+                                          "brand": "generic"}))
     return items
 
 

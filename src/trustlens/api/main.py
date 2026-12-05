@@ -3,7 +3,6 @@ Person A (ML) and Person B (product). Live evidence is streamed with Server-Sent
 from __future__ import annotations
 
 import asyncio
-import csv
 import io
 import json
 import queue
@@ -25,6 +24,7 @@ from trustlens import runtime, tools
 from trustlens.agents.assistant import ask
 from trustlens.agents.verifier import verify_items
 from trustlens.config import get_settings
+from trustlens.ingest import items_from_rows, read_rows
 from trustlens.pipeline.attacks import make_attack
 from trustlens.schemas import AssistantAnswer, Item, TrustCard, Verdict
 
@@ -240,17 +240,8 @@ async def upload_catalog(background: BackgroundTasks, listings_file: UploadFile 
                     target.parent.mkdir(parents=True, exist_ok=True)
                     target.write_bytes(z.read(name))
     raw = (await listings_file.read()).decode("utf-8", errors="ignore")
-    rows = [json.loads(l) for l in raw.splitlines() if l.strip()] if listings_file.filename.endswith(".jsonl") \
-        else list(csv.DictReader(io.StringIO(raw)))
-    items = []
-    known = {"id", "title", "description", "image", "image_path", "seller", "group_id"}
-    for n, r in enumerate(rows):
-        img = r.get("image") or r.get("image_path")
-        attrs = r.get("attributes") if isinstance(r.get("attributes"), dict) else \
-            {k: str(v).lower() for k, v in r.items() if k not in known and v}
-        items.append(Item(id=f"{job_id}-{r.get('id', n)}", pack=s.pack["name"], title=r.get("title", ""),
-                          description=r.get("description", ""), image_path=str(base / img) if img else None,
-                          attributes=attrs, seller=r.get("seller"), group_id=r.get("group_id")))
+    rows = read_rows(raw, listings_file.filename or "")
+    items = items_from_rows(rows, s.pack["name"], base, id_prefix=job_id)
     JOBS[job_id] = {"id": job_id, "total": len(items), "done": 0, "stage": "screen", "finished": False, "rate": 0}
     threading.Thread(target=_run_job, args=(job_id, items), daemon=True).start()
     return JOBS[job_id]
