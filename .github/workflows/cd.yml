@@ -1,0 +1,88 @@
+# CD: on every merge to main -> push images to GHCR -> deploy on Laptop 2 (self-hosted runner)
+# -> smoke test -> real evaluation -> numbers appear on the Reports page.
+#
+# One-time setup on Laptop 2:  Settings > Actions > Runners > New self-hosted runner
+#   (label it `trustlens-laptop2`) and keep the repo checked out at $TRUSTLENS_HOME.
+name: cd
+on:
+  push:
+    branches: [main, multi-agent-stage]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  REGISTRY: ghcr.io/${{ github.repository_owner }}
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: meta
+        run: echo "tag=${GITHUB_SHA::8}" >> $GITHUB_OUTPUT
+      - uses: docker/login-action@v3
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      - uses: docker/setup-buildx-action@v3
+      - name: Build + push app image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile.app
+          build-args: EXTRAS=models,tracking
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/trustlens-app:${{ steps.meta.outputs.tag }}
+            ${{ env.REGISTRY }}/trustlens-app:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Build + push ui image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile.ui
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/trustlens-ui:${{ steps.meta.outputs.tag }}
+            ${{ env.REGISTRY }}/trustlens-ui:latest
+
+  deploy-laptop2:
+    needs: publish
+    runs-on: [self-hosted, trustlens-laptop2]
+    env:
+      TAG: ${{ needs.publish.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { clean: false }          # keep data/, models/, artifacts/, .env on the laptop
+      - name: Pull + restart the stack
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+          docker compose --profile standard pull
+          docker compose --profile standard up -d --remove-orphans
+      - name: Smoke test (a fresh hidden-text injection must be quarantined)
+        run: bash scripts/smoke_test.sh http://localhost:8080
+      - name: Real evaluation (Laptop 2 models) -> MLflow + Reports page
+        run: |
+          docker compose --profile jobs run --rm -e TRUSTLENS_PROFILE=standard pipeline \
+            "dvc repro evaluate"
+          cat artifacts/metrics/summary.json | head -40 >> $GITHUB_STEP_SUMMARY
+
+  hf-space:   # optional always-on backup link, on release tags only
+    needs: publish
+    if: startsWith(github.ref, 'refs/tags/v') && vars.HF_SPACE != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Push to the Hugging Face Space (Docker SDK, mock/lite profile)
+        env: { HF_TOKEN: "${{ secrets.HF_TOKEN }}" }
+        run: |
+          git config --global user.email ci@trustlens && git config --global user.name ci
+          cp deploy/hf-space/README.md README.md
+          cp deploy/hf-space/Dockerfile Dockerfile
+          git add -A && git commit -m "space build" -q
+          git push --force https://user:${HF_TOKEN}@huggingface.co/spaces/${{ vars.HF_SPACE }} HEAD:main

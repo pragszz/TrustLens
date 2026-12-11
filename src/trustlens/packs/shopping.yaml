@@ -1,0 +1,35 @@
+# Domain pack: Shopping (flagship). The engine never changes; only this file + an adapter.
+name: shopping
+item_noun: listing
+fields:
+  images: [image_path]                 # 1-3 photos
+  text: [title, description]           # free text written by the seller
+  structured: [category, colour, material, brand, gender, pattern]
+claims:
+  # attribute -> closed vocabulary. Claim extraction is rule-first (fast, batchable),
+  # with the small LLM only as fallback when nothing matches.
+  colour: [black, white, red, blue, green, yellow, brown, grey, pink, purple, orange, beige, navy, silver, gold]
+  material: [leather, cotton, denim, wool, silk, polyester, wood, metal, plastic, glass, ceramic, fabric, steel, rubber]
+  category: [shoes, boots, sneakers, bag, backpack, kurta, shirt, tshirt, jeans, dress, jacket, watch, lamp, chair, mug, bottle, sofa, table]
+  pattern: [solid, striped, checked, floral, printed]
+  gender: [men, women, unisex, kids]
+  brand: [nike, adidas, puma, apple, samsung, sony, gucci, rolex, ikea, generic]
+claim_families:
+  # values that count as agreeing: real catalogues label at a different granularity than titles
+  # (Myntra: "Navy Blue" table vs "blue" title; "Sports Shoes" -> sneakers vs "Shoes" title)
+  colour: [[navy, blue]]
+  category: [[shoes, sneakers], [shoes, boots]]
+zero_shot: [colour, category]          # cheap image witness for every listing (Marqo prompts)
+premium_brands: [nike, adidas, apple, gucci, rolex, sony, samsung]
+checks:
+  image_text_mismatch: true
+  text_attr_conflict: true
+  image_claim_contradiction: true
+  unverifiable_premium: true
+  injection_text: true
+  injection_image: true
+  render_diff: true
+  cross_listing_conflict: true
+  no_corroboration: true
+attacks: [P1, P2, P3, P4, P5, P6, P7]
+query_template: "{colour} {material} {category} for {gender}"

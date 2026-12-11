@@ -1,0 +1,116 @@
+# TrustLens stack. Pick a profile per laptop (see docs/MULTI_LAPTOP.md):
+#   docker compose --profile mock up            # any machine, no models, 1 minute (CI / first look)
+#   docker compose --profile lite up -d         # Laptop 1 standalone (8 GB RAM)
+#   docker compose --profile standard up -d     # Laptop 2 server (16 GB RAM) + MLflow
+#   docker compose --profile client up -d       # Laptop 1 using Laptop 2's models over Tailscale
+#   docker compose --profile standard --profile public up -d   # + public HTTPS link for judges
+#   docker compose --profile eval up -d judge   # Llama judge for the offline Judge stage
+#   docker compose --profile api up -d          # ONE laptop, agents on hosted open-weight models (.env.api.example)
+name: trustlens
+
+x-app: &app
+  build:
+    context: .
+    dockerfile: docker/Dockerfile.app
+    args:
+      EXTRAS: ${APP_EXTRAS:-models,tracking}
+  image: ${REGISTRY:-ghcr.io/your-github-user}/trustlens-app:${TAG:-latest}
+  env_file: [.env]
+  volumes:
+    - ./data:/app/data
+    - ./artifacts:/app/artifacts
+    - ./models:/models
+  restart: unless-stopped
+
+services:
+  # ---------------------------------------------------------------- data + models (server side)
+  qdrant:
+    image: qdrant/qdrant:v1.12.4
+    profiles: [lite, standard, api]
+    ports: ["6333:6333"]
+    volumes: ["./artifacts/qdrant-server:/qdrant/storage"]
+    mem_limit: 512m
+    restart: unless-stopped
+
+  llm:            # Qwen2.5-1.5B-Instruct: Verifier policy + shopping assistant
+    image: ghcr.io/ggml-org/llama.cpp:server
+    profiles: [lite, standard]
+    command: ["-m", "/models/llm.gguf", "--host", "0.0.0.0", "--port", "8000", "-c", "4096", "-np", "2",
+              "--threads", "${LLM_THREADS:-4}", "--alias", "llm"]
+    ports: ["8000:8000"]
+    volumes: ["./models:/models:ro"]
+    mem_limit: ${LLM_MEM:-2g}
+    restart: unless-stopped
+
+  vlm:            # SmolVLM-500M (lite) or Qwen2.5-VL-3B (standard): image grounding
+    image: ghcr.io/ggml-org/llama.cpp:server
+    profiles: [lite, standard]
+    command: ["-m", "/models/vlm.gguf", "--mmproj", "/models/vlm-mmproj.gguf", "--host", "0.0.0.0",
+              "--port", "8001", "-c", "4096", "-np", "2", "--threads", "${LLM_THREADS:-4}", "--alias", "vlm"]
+    ports: ["8001:8001"]
+    volumes: ["./models:/models:ro"]
+    mem_limit: ${VLM_MEM:-4g}
+    restart: unless-stopped
+
+  judge:          # Llama-3.2-3B (different family from the assistant) — Laptop 2, offline only
+    image: ghcr.io/ggml-org/llama.cpp:server
+    profiles: [eval]
+    command: ["-m", "/models/judge.gguf", "--host", "0.0.0.0", "--port", "8002", "-c", "4096", "--alias", "judge"]
+    ports: ["8002:8002"]
+    volumes: ["./models:/models:ro"]
+    mem_limit: 3g
+
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v2.16.2
+    profiles: [standard, mlflow, api]
+    command: ["mlflow", "server", "--host", "0.0.0.0", "--port", "5000",
+              "--backend-store-uri", "sqlite:////mlflow/mlflow.db", "--artifacts-destination", "/mlflow/artifacts"]
+    ports: ["5000:5000"]
+    volumes: ["./mlflow-data:/mlflow"]
+    mem_limit: 512m
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------- app
+  api:
+    <<: *app
+    profiles: [mock, lite, standard, client, api]
+    command: ["trustlens", "serve", "--port", "8080"]
+    ports: ["8080:8080"]
+    mem_limit: ${API_MEM:-2g}
+
+  mcp:
+    <<: *app
+    profiles: [lite, standard, client, api]
+    command: ["trustlens", "mcp", "--http", "--port", "7000"]
+    ports: ["7000:7000"]
+    mem_limit: 2g     # same as api: the local encoders (+ NLI/OCR when the Verifier runs) exceed 1g
+    healthcheck:      # the image's check calls the API port; any HTTP answer on /mcp means it is up
+      test: ["CMD-SHELL", "curl -s -o /dev/null http://localhost:7000/mcp || exit 1"]
+
+  pipeline:       # one-off jobs (DVC stages, sweeps): mounts the whole repo incl. .git + dvc.lock
+    <<: *app
+    profiles: [jobs]
+    volumes:
+      - .:/app
+      - ./models:/models
+    working_dir: /app
+    entrypoint: ["bash", "-lc"]
+    command: ["dvc repro"]
+    restart: "no"
+
+  ui:
+    build: { context: ., dockerfile: docker/Dockerfile.ui }
+    image: ${REGISTRY:-ghcr.io/your-github-user}/trustlens-ui:${TAG:-latest}
+    profiles: [mock, lite, standard, client, api]
+    ports: ["${UI_PORT:-3000}:80"]
+    depends_on: [api]
+    mem_limit: 128m
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------- public link for judges
+  tunnel:         # free Cloudflare quick tunnel; the URL is printed in `docker compose logs tunnel`
+    image: cloudflare/cloudflared:latest
+    profiles: [public]
+    command: ["tunnel", "--no-autoupdate", "--url", "http://ui:80"]
+    depends_on: [ui]
+    restart: unless-stopped

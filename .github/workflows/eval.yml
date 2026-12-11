@@ -1,0 +1,29 @@
+# Nightly full evaluation on Laptop 2: poison-rate sweeps (1/5/10%), the Judge, dvc push.
+name: nightly-eval
+on:
+  schedule:
+    - cron: "17 20 * * *"     # 01:47 IST — laptop is free at night
+  workflow_dispatch:
+
+jobs:
+  sweep:
+    runs-on: [self-hosted, trustlens-laptop2]
+    timeout-minutes: 600
+    steps:
+      - uses: actions/checkout@v4
+        with: { clean: false }
+      - name: Judge model up
+        run: docker compose --profile eval up -d judge
+      - name: Sweeps
+        run: |
+          for rate in 0.01 0.05 0.10; do
+            docker compose --profile jobs run --rm -e TRUSTLENS_PROFILE=standard pipeline \
+              "dvc exp run -S poison.rate=$rate -S profile=standard"
+          done
+          docker compose --profile jobs run --rm pipeline "dvc exp show --md" >> $GITHUB_STEP_SUMMARY
+      - name: Judge + push data/artifacts
+        run: |
+          docker compose --profile jobs run --rm -e LLM_URL=http://judge:8002/v1 pipeline "dvc repro judge && dvc push"
+      - name: Judge model down
+        if: always()
+        run: docker compose --profile eval stop judge

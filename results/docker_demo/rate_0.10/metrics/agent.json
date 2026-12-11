@@ -1,0 +1,13 @@
+{
+  "escalated": 5,
+  "M1_tool_selection_recall": 1.0,
+  "M3_order_correctness": 1.0,
+  "M4_tool_call_validity": 0.6667,
+  "M5_redundant_call_rate": 0.0,
+  "M7_clean_escalation_rate": 0.4,
+  "calls_per_entry_mean": 3.0,
+  "within_budget": 1.0,
+  "latency_ms_p50": 502.26,
+  "M8_grounded_evidence_rate": 1.0,
+  "AQS_partial": 0.9167
+}

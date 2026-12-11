@@ -1,0 +1,34 @@
+{
+  "mcpServers": {
+    "trustlens-local": {
+      "command": "/path/to/trustlens/.venv/bin/python",
+      "args": [
+        "-m",
+        "trustlens.mcp_server"
+      ],
+      "env": {
+        "TRUSTLENS_PROFILE": "mock",
+        "TRUSTLENS_PACK": "shopping",
+        "TRUSTLENS_ROOT": "/path/to/trustlens"
+      }
+    },
+    "trustlens-laptop2": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "http://laptop2:7000/mcp",
+        "--allow-http"
+      ]
+    },
+    "trustlens-medical": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "http://laptop2:7001/mcp",
+        "--allow-http"
+      ]
+    }
+  }
+}

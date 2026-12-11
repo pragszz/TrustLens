@@ -1,0 +1,9 @@
+[core]
+    remote = storage
+    autostage = true
+# Pick ONE remote (both laptops use the same):
+#  A) Google Drive folder (free):  dvc remote modify storage url gdrive://<FOLDER_ID>
+#  B) DagsHub (free, also hosts MLflow): dvc remote modify storage url https://dagshub.com/<user>/trustlens.dvc
+#  C) Laptop 2 over Tailscale (ssh):     dvc remote modify storage url ssh://laptop2/home/<user>/dvc-store
+['remote "storage"']
+    url = gdrive://REPLACE_WITH_DRIVE_FOLDER_ID

@@ -1,0 +1,13 @@
+{
+  "escalated": 889,
+  "M1_tool_selection_recall": 0.9945,
+  "M3_order_correctness": 0.989,
+  "M4_tool_call_validity": 0.2859,
+  "M5_redundant_call_rate": 0.0,
+  "M7_clean_escalation_rate": 0.5363,
+  "calls_per_entry_mean": 1.4,
+  "within_budget": 1.0,
+  "latency_ms_p50": 0.73,
+  "M8_grounded_evidence_rate": 1.0,
+  "AQS_partial": 0.8174
+}

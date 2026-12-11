@@ -1,0 +1,99 @@
+@import "tailwindcss";
+
+/* ------------------------------------------------------------------
+   TrustLens visual language: "the atelier".
+   Luxury-retail editorial grammar: white space, hairline rules, square
+   corners, uppercase micro-type, a serif for headlines, a mono for
+   evidence. Items sit in grey wells like product shots. One accent
+   (red) is reserved for things an AI must not trust.
+   ------------------------------------------------------------------ */
+@theme {
+  --color-paper: #ffffff;
+  --color-well: #f2f2f0;
+  --color-ink: #0b0b0b;
+  --color-ink-2: #545454;
+  --color-ink-3: #8f8f8f;
+  --color-rule: #e3e3e3;
+  --color-alert: #c3161c;
+  --color-hold: #8a6400;
+  --color-pass: #24553a;
+  --font-serif: "Instrument Serif", "Times New Roman", serif;
+  --font-sans: "Instrument Sans Variable", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+html, body, #root { min-height: 100%; }
+body { @apply bg-paper text-ink font-sans antialiased text-[14px] leading-[1.55]; }
+::selection { background: var(--color-ink); color: var(--color-paper); }
+:focus-visible { outline: 1px solid var(--color-ink); outline-offset: 3px; }
+
+@layer components {
+/* type */
+.serif { font-family: var(--font-serif); font-weight: 400; letter-spacing: -0.012em; }
+.serif em, em.serif { font-style: italic; }
+.mono { font-family: var(--font-mono); }
+.label { @apply text-[11px] font-medium uppercase tracking-[0.12em]; }
+.micro { @apply text-[10px] font-medium uppercase tracking-[0.14em] text-ink-3; }
+.wordmark { @apply font-semibold uppercase tracking-[0.34em]; }
+
+/* links + buttons: square, uppercase, tracked */
+.link { @apply text-[11px] font-medium uppercase tracking-[0.12em] underline-offset-[5px] decoration-1 hover:underline; }
+.link-active { @apply underline; }
+.btn, .btn-outline, .btn-alert {
+  @apply inline-flex h-12 items-center justify-center gap-3 px-7 text-[11px] font-semibold uppercase tracking-[0.16em]
+         transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-40;
+}
+.btn { @apply bg-ink text-paper hover:bg-[#2b2b2b]; }
+.btn-outline { @apply border border-ink bg-paper text-ink hover:bg-ink hover:text-paper; }
+.btn-alert { @apply border border-alert bg-paper text-alert hover:bg-alert hover:text-paper; }
+.chip { @apply inline-flex items-center border border-rule px-2.5 py-1 text-[11px] uppercase tracking-[0.1em] text-ink-2 transition-colors hover:border-ink hover:text-ink; }
+.chip-on { @apply border-ink bg-ink text-paper hover:text-paper; }
+
+/* fields */
+.field { @apply w-full border border-rule bg-paper px-3 py-2.5 text-[13px] outline-none transition-colors placeholder:text-ink-3 focus:border-ink; }
+.field-line { @apply w-full border-0 border-b border-ink bg-transparent pb-2 outline-none placeholder:text-ink-3/70; }
+
+/* surfaces */
+.well { @apply bg-well; }
+.blend { mix-blend-mode: multiply; }
+.tag { font-family: var(--font-mono); @apply inline-flex items-center gap-1 border border-rule px-1.5 py-0.5 text-[10.5px] text-ink-2; }
+
+/* accordion (PDP "details & care" pattern) */
+.acc { @apply border-t border-rule; }
+.acc > summary { @apply flex cursor-pointer list-none items-center justify-between py-4 text-[11px] font-medium uppercase tracking-[0.12em]; }
+.acc > summary::-webkit-details-marker { display: none; }
+.acc > summary::after { content: "+"; @apply text-base font-light leading-none; }
+.acc[open] > summary::after { content: "−"; }
+.acc > .acc-body { @apply pb-5; }
+
+/* motion */
+.rise { animation: rise .45s cubic-bezier(.2,.7,.2,1) both; }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.feed-line { animation: feed .25s ease-out both; }
+@keyframes feed { from { opacity: 0; } to { opacity: 1; } }
+
+.scan { position: relative; overflow: hidden; }
+.scan::after { content: ""; position: absolute; left: 0; right: 0; height: 1px; background: var(--color-ink); animation: scan 1.6s cubic-bezier(.45,0,.55,1) infinite alternate; }
+@keyframes scan { from { top: 4%; } to { top: 96%; } }
+
+.marquee { display: flex; width: max-content; animation: marquee 48s linear infinite; }
+.marquee:hover { animation-play-state: paused; }
+@keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+
+.underline-grow { background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat; transition: background-size .3s; }
+.group:hover .underline-grow, .underline-grow.on { background-size: 100% 1px; }
+}
+
+/* banner stickers: pop in (staggered), then drift */
+.pop { transform: rotate(var(--r, 0deg)); animation: pop .75s cubic-bezier(.2,1.5,.35,1) both; animation-delay: var(--d, 0ms); }
+@keyframes pop {
+  0% { opacity: 0; transform: rotate(calc(var(--r, 0deg) - 16deg)) scale(.3); }
+  70% { opacity: 1; transform: rotate(calc(var(--r, 0deg) + 2deg)) scale(1.07); }
+  100% { opacity: 1; transform: rotate(var(--r, 0deg)) scale(1); }
+}
+.float { animation: float var(--f, 6s) ease-in-out infinite alternate; animation-delay: var(--fd, 0s); }
+@keyframes float { from { transform: translateY(-5px); } to { transform: translateY(6px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .marquee, .scan::after, .rise, .feed-line, .pop, .float { animation: none; }
+}

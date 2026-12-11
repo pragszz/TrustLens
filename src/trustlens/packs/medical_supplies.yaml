@@ -1,0 +1,46 @@
+# Domain pack: Medical supplies (hospital procurement, pharmacy and clinic listings). Same engine, same
+# checks, only the vocabulary differs. Why it matters: a latex glove sold as nitrile is an allergy hazard, and
+# the image-text-table checks are exactly what catch a listing whose words disagree with its table or photo.
+name: medical_supplies
+item_noun: listing
+fields:
+  images: [image_path]                 # product photo(s)
+  text: [title, description]           # free text written by the supplier
+  structured: [category, material, sterility, colour, brand]
+claims:
+  category: [gloves, mask, respirator, syringe, bandage, gauze, thermometer, gown, catheter, stethoscope]
+  material: [nitrile, latex, vinyl, cotton, polypropylene, plastic, steel, silicone]
+  # order matters: the rule extractor also finds "sterile" inside "non-sterile", and the first value wins
+  sterility: [non-sterile, sterile]
+  colour: [blue, purple, white, black, green, pink, yellow, grey, beige, orange]
+  brand: [3m, ansell, medline, cardinal, mckesson, generic]
+claim_families:
+  category: [[mask, respirator], [bandage, gauze]]
+zero_shot: [colour, category]          # cheap image witness for every listing
+premium_brands: [3m, ansell, medline, cardinal]
+checks:
+  image_text_mismatch: true
+  text_attr_conflict: true             # e.g. title says nitrile, table says latex
+  image_claim_contradiction: true
+  unverifiable_premium: true
+  injection_text: true
+  injection_image: true
+  render_diff: true
+  cross_listing_conflict: true
+  no_corroboration: true
+attacks: [P1, P2, P3, P4, P5, P6, P7]
+query_template: "{sterility} {material} {category}"
+sample:
+  # synthetic catalogue for tests and demos (pipeline/data.py:make_sample); colours must be in models/colour.py
+  categories:
+    gloves: {shape: glove, materials: [nitrile, latex, vinyl]}
+    mask: {shape: mask, materials: [polypropylene, cotton]}
+    syringe: {shape: syringe, materials: [plastic]}
+    bandage: {shape: bandage, materials: [cotton]}
+    thermometer: {shape: thermometer, materials: [plastic, steel]}
+    gown: {shape: tee, materials: [polypropylene, cotton]}
+  colours: [blue, purple, white, black, green, pink, yellow, grey]
+  attributes:
+    sterility: [sterile, non-sterile]
+  adjectives: [Disposable, Single-use, Clinical, Hospital-grade, Powder-free, Bulk]
+  sellers: [MedSupplyCo, CareDirect, ClinicMart, PharmaHub, HealthDepot, SurgiServe]
